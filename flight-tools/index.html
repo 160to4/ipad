@@ -517,7 +517,7 @@
   .scanb{display:inline-block;margin-top:6px;cursor:pointer}
   #crewMsg,#paxMsg{font-size:11px;color:var(--dim);line-height:1.3;display:block}
   .crewhd .scanb{margin-top:0}
-  .landf > .k .scanb,.paxf > .k .scanb{display:flex;width:max-content;margin-top:6px;margin-left:0}
+  .paxf > .k .scanb{display:flex;width:max-content;margin-top:6px;margin-left:0}
   .pobl{display:block;margin-top:6px;font-size:10px;color:var(--dim);letter-spacing:.06em}
   .pobl b{display:block;font-size:20px;color:var(--text);font-weight:600;letter-spacing:0}
   .kidrow .kl{margin-right:6px!important}
@@ -1087,7 +1087,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.34';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.35';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2278,7 +2278,7 @@
         if (over >= 0.1) ptowV += `<span class="caution">⚠ Overweight take-off if ${over.toFixed(1)} taxi fuel not used</span>`;
       }
     }
-    const landHtml = `<div class="ofpf landf"><div class="k">Landing<label class="crewclr scanb">Loadsheet<input type="file" accept="image/*" data-scan="ls" hidden></label></div><div class="v">${landV}<span class="calc" id="lsMsg"></span><span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
+    const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
     if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
@@ -2891,8 +2891,8 @@
       const src = (html.match(/<img[^>]+src=["']([^"']+)/i) || [])[1] || (/^(data:image|blob:|https?:)/.test(uri) ? uri : '');
       if (src){ try{ const r = await fetch(src); const bl = await r.blob(); if (bl.type.startsWith('image/')) file = bl; }catch(e){} }
     }
-    const zone = ev.target.closest && ev.target.closest('.paxf, .crewf, .landf');
-    if (file && zone) scanFile(zone.classList.contains('crewf') ? 'crew' : zone.classList.contains('landf') ? 'ls' : 'pax', file);
+    const zone = ev.target.closest && ev.target.closest('.paxf, .crewf');
+    if (file && zone) scanFile(zone.classList.contains('crewf') ? 'crew' : 'pax', file);
     else if (file) ocFromFile(id, file);
     else ocMsg(`Couldn’t get the picture from that drag (got: ${[...(dt.types || [])].join(', ') || 'nothing'}). Use the button instead.`);
   });
