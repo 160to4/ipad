@@ -517,6 +517,7 @@
   .scanb{display:inline-block;margin-top:6px;cursor:pointer}
   #crewMsg,#paxMsg{font-size:11px;color:var(--dim);line-height:1.3;display:block}
   .crewhd .scanb{margin-top:0}
+  .landf > .k .scanb,.paxf > .k .scanb{display:flex;width:max-content;margin-top:6px;margin-left:0}
   .pobl{display:block;margin-top:6px;font-size:10px;color:var(--dim);letter-spacing:.06em}
   .pobl b{display:block;font-size:20px;color:var(--text);font-weight:600;letter-spacing:0}
   .kidrow .kl{margin-right:6px!important}
@@ -1086,7 +1087,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.33';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.34';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2204,6 +2205,9 @@
     const ldgOff = (ofp.ldgD && ofp.ldgD[e.id]) || 0;
     const ldgNow = ldgAuto != null ? Math.round((ldgAuto + ldgOff) * 10) / 10 : null;
     const ldgCtl = `<span class="adj" style="margin-left:0"><button data-ldg="-1" aria-label="Landing fuel minus 0.1">−</button><input id="ofpLdg" inputmode="decimal" value="${ldgNow != null ? ldgNow.toFixed(1) : ''}" class="${ldgOff ? 'on' : ''}" aria-label="Landing fuel in tonnes"><button data-ldg="1" aria-label="Landing fuel plus 0.1">+</button></span>`;
+    if (ofp.azAbs && ofp.azAbs[e.id] != null && zfwNow != null){   // AZFW read off the loadsheet
+      const off = Math.round((ofp.azAbs[e.id] - zfwNow) * 10) / 10; ofp.azD = ofp.azD || {}; if (off) ofp.azD[e.id] = off; else delete ofp.azD[e.id];
+      delete ofp.azAbs[e.id]; store.set('ofp', ofp); }
     const azOff = (ofp.azD && ofp.azD[e.id]) || 0;
     const azNow = zfwNow != null ? Math.round((zfwNow + azOff) * 10) / 10 : null;
     const azCtl = `<span class="adj" style="margin-left:0"><button data-az="-1" aria-label="AZFW minus 0.1">−</button><input id="ofpAz" inputmode="decimal" value="${azNow != null ? azNow.toFixed(1) : ''}" class="${azOff ? 'on' : ''}" aria-label="Actual ZFW in tonnes"><button data-az="1" aria-label="AZFW plus 0.1">+</button></span>`;
@@ -2274,7 +2278,7 @@
         if (over >= 0.1) ptowV += `<span class="caution">⚠ Overweight take-off if ${over.toFixed(1)} taxi fuel not used</span>`;
       }
     }
-    const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
+    const landHtml = `<div class="ofpf landf"><div class="k">Landing<label class="crewclr scanb">Loadsheet<input type="file" accept="image/*" data-scan="ls" hidden></label></div><div class="v">${landV}<span class="calc" id="lsMsg"></span><span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
     if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
@@ -2299,7 +2303,7 @@
             : (brief ? routeHighlights(d.route1 || d.route) : ofpEsc(d.route1 || d.route)))
           : null, false, 'route')}
         ${d.nav ? rtaHtml(e) : ''}
-        ${ofpField(`PAX<span class="pobl">POB <b id="pobV">${pob(pax)}</b></span><label class="crewclr scanb">Scan<input type="file" accept="image/*" data-scan="pax" hidden></label>`, paxV + '<span class="calc" id="paxMsg"></span>', false, 'paxf')}
+        ${ofpField(`PAX<span class="pobl">POB <b id="pobV">${pob(pax)}</b></span><label class="crewclr scanb">Scan<input type="file" accept="image/*" data-scan="pax" hidden></label><label class="crewclr scanb">Loadsheet<input type="file" accept="image/*" data-scan="ls" hidden></label>`, paxV + '<span class="calc" id="paxMsg"></span>', false, 'paxf')}
         ${crewHtml}
       </div>`;
     if (mode !== 'ldg') rtaBind(e);
@@ -2787,12 +2791,46 @@
     const tot = rows[0], cls = rows.slice(1, 5).map(r => r.occ);
     return {cls: cls.length === 4 ? cls : [0, ...cls].slice(-4), child: tot.child, inf: tot.inf};
   }
+  // Loadsheet photo/screenshot (black text on white): plain greyscale, no inverting
+  async function ocText(file){
+    const img = await createImageBitmap(file), k = Math.min(2.5, Math.max(1, 2400 / img.width));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const px = g.getImageData(0, 0, c.width, c.height), a = px.data;
+    for (let i = 0; i < a.length; i += 4){ const y = 0.299*a[i] + 0.587*a[i+1] + 0.114*a[i+2]; a[i] = a[i+1] = a[i+2] = y < 140 ? 0 : 255; }
+    g.putImageData(px, 0, 0);
+    const w = await loadOcr(); return (await w.recognize(c)).data.text;
+  }
+  //   CREW 2/15 · PAX 4/44/28/165 TTL 241 196/45/0 (adult/child/infant) · ZFW 209135
+  function lsParse(t){
+    const T = t.toUpperCase().replace(/[|\\]/g, '/').replace(/[^\S\n]+/g, ' ')
+      .replace(/[0-9OIL\/]{2,}/g, w => /\d/.test(w) ? w.replace(/O/g, '0').replace(/[IL]/g, '1') : w);
+    const cr = T.match(/CREW ?(\d{1,2}) ?\/ ?(\d{1,2})/);
+    const px = T.match(/(?:^|\n) ?PAX ?(\d{1,3}) ?\/ ?(\d{1,3}) ?\/ ?(\d{1,3}) ?\/ ?(\d{1,3})(?: ?TTL ?\d{1,3} ?(\d{1,3}) ?\/ ?(\d{1,3}) ?\/ ?(\d{1,3}))?/);
+    const z = T.match(/(?:^|\n) ?ZFW ?(\d{6})/) || T.match(/\bZFW ?(\d{6})/);
+    return { crew: cr ? [+cr[1], +cr[2]] : null, cls: px ? [+px[1], +px[2], +px[3], +px[4]] : null,
+      kid: px && px[5] != null ? [+px[6], +px[7]] : null, zfw: z ? +z[1] : null };
+  }
   // Passenger load: rows of "occupied / seats  adult  child  infant"; the top one is the TOTAL, then F, J, S, Y
   async function scanFile(kind, file){
     const e = ofp.recent.find(r => r.id === ofp.cur); if (!e) return;
-    const say = t => { const m = $(kind === 'crew' ? 'crewMsg' : 'paxMsg'); if (m) m.textContent = t; };
-    say('Reading screenshot…');
+    const say = t => { const m = kind === 'crew' ? $('crewMsg') : kind === 'ls' ? ($('lsMsg') || $('paxMsg')) : $('paxMsg'); if (m) m.textContent = t; };
+    say(kind === 'ls' ? 'Reading loadsheet…' : 'Reading screenshot…');
     try{
+      if (kind === 'ls'){
+        const L = lsParse(await ocText(file));
+        if (!L.cls && !L.crew && L.zfw == null){ say('Couldn’t find CREW / PAX / ZFW in that picture.'); return; }
+        const got = [];
+        if (L.cls || L.crew){
+          ofp.pax = ofp.pax || {}; const cur = (ofp.pax[e.id] || [4, 48, 28, 184, 0, 0, 2, 15]).slice(); while (cur.length < 8) cur.push(cur.length === 6 ? 2 : cur.length === 7 ? 15 : 0);
+          if (L.crew){ cur[6] = String(L.crew[0]); cur[7] = String(L.crew[1]); got.push('crew ' + L.crew.join('/')); }
+          if (L.cls){ L.cls.forEach((v, i) => cur[i] = String(v)); got.push('pax ' + L.cls.join('/')); }
+          if (L.kid){ cur[4] = String(L.kid[0]); cur[5] = String(L.kid[1]); got.push('child/inf ' + L.kid.join('/')); }
+          ofp.pax[e.id] = cur;
+        }
+        if (L.zfw != null){ const t = Math.ceil(L.zfw / 100) / 10; ofp.azAbs = Object.assign({}, ofp.azAbs, {[e.id]: t}); got.push(`AZFW ${t.toFixed(1)} (ZFW ${L.zfw})`); }
+        store.set('ofp', ofp); ofpRender(); say(`Loadsheet: ${got.join(' · ')} — please check.`); return;
+      }
       const r = await ocLines(file, 170);
       if (kind === 'crew'){
         const names = crewParse(r);
@@ -2853,8 +2891,8 @@
       const src = (html.match(/<img[^>]+src=["']([^"']+)/i) || [])[1] || (/^(data:image|blob:|https?:)/.test(uri) ? uri : '');
       if (src){ try{ const r = await fetch(src); const bl = await r.blob(); if (bl.type.startsWith('image/')) file = bl; }catch(e){} }
     }
-    const zone = ev.target.closest && ev.target.closest('.paxf, .crewf');
-    if (file && zone) scanFile(zone.classList.contains('crewf') ? 'crew' : 'pax', file);
+    const zone = ev.target.closest && ev.target.closest('.paxf, .crewf, .landf');
+    if (file && zone) scanFile(zone.classList.contains('crewf') ? 'crew' : zone.classList.contains('landf') ? 'ls' : 'pax', file);
     else if (file) ocFromFile(id, file);
     else ocMsg(`Couldn’t get the picture from that drag (got: ${[...(dt.types || [])].join(', ') || 'nothing'}). Use the button instead.`);
   });
