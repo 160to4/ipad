@@ -1132,7 +1132,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.51';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.52';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2900,7 +2900,7 @@
         if (!names.length){ say('Couldn’t find any names with staff numbers in that picture.'); return; }
         const keys = ['ifm', 'chief', 'ls1', 'ls2', 'lss1', 'lss2'];
         ofp.crewAll = Object.assign({}, ofp.crewAll); keys.forEach((k, i) => { if (names[i]) ofp.crewAll[k] = names[i]; });
-        store.set('ofp', ofp); ofpRender(); say(`Filled ${Math.min(6, names.length)} names — please check them.`);
+        store.set('ofp', ofp); ofpRender(); { const n = Math.min(6, names.length); say(`${n} name${n === 1 ? '' : 's'} found`); }
       } else {
         const p = paxParse(r);
         if (!p){ say('Couldn’t find the passenger figures in that picture.'); return; }
