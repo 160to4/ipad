@@ -405,6 +405,8 @@
   .tlv{font-size:17px;white-space:nowrap}
   .tlg4{grid-template-columns:.8fr 1.2fr .8fr .6fr;margin-bottom:4px}
   .tlg3{grid-template-columns:1.25fr 1.1fr .65fr}
+  .tlhdg2{font-size:14px;margin-top:2px;line-height:1.25}
+  .tlhdg2 small{display:block;color:var(--dim);font-size:10px}
   .tltas .tltrkset{flex-wrap:wrap;gap:4px}
   #ofpOut .tltas .tltrkset .btn{width:30px}
   #ofpOut .tltas .tltrkset .btn[data-tasd="0"]{width:64px}
@@ -516,6 +518,9 @@
   #ldgPA .unit,#ldgPA .aptname,#ldgPA #paNowZone{font-size:11px !important}
   #ldgPA .big2,#ldgPA .parow .out,#ldgPA #paTf{font-size:13px !important}
   #ldgPA .parow .btn.small{min-height:32px;height:32px;font-size:11px}
+  #ldgPA .padd{flex-wrap:nowrap;gap:6px}
+  #ldgPA .padd .aptbox{min-width:0;flex:0 0 auto}
+  #ldgPA .padd .aptname{display:none}
   #ldgPA #paLandOut{margin:0 8px 0 0;text-align:left}
   #ldgPA #paDiff{font-size:10px !important}
   #ldgPA .captl{display:flex;align-items:center;gap:8px;flex-basis:100%}
@@ -972,12 +977,8 @@
         <div class="ctl"><select class="num sel dd" id="paMs"></select></div>
       </div>
       <div class="parow">
-        <div class="k">Dep</div>
-        <div class="ctl"><span class="aptbox"><input class="num aptin" id="paDepIn" data-sel="paDep" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="Departure airport"><span class="aptname" id="paDepName"></span><div class="aptsug" hidden></div></span><select id="paDep" hidden></select></div>
-      </div>
-      <div class="parow">
-        <div class="k">Dest</div>
-        <div class="ctl"><span class="aptbox"><input class="num aptin" id="paDestIn" data-sel="paDest" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="Destination airport"><span class="aptname" id="paDestName"></span><div class="aptsug" hidden></div></span><select id="paDest" hidden></select></div>
+        <div class="k">Dep / Dest</div>
+        <div class="ctl padd"><span class="aptbox"><input class="num aptin" id="paDepIn" data-sel="paDep" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="Departure airport"><span class="aptname" id="paDepName"></span><div class="aptsug" hidden></div></span><select id="paDep" hidden></select><span class="unit">→</span><span class="aptbox"><input class="num aptin" id="paDestIn" data-sel="paDest" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="—" aria-label="Destination airport"><span class="aptname" id="paDestName"></span><div class="aptsug" hidden></div></span><select id="paDest" hidden></select></div>
       </div>
 
       <div class="parow">
@@ -1105,7 +1106,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.40';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.41';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2511,14 +2512,14 @@
   let tlFwEdit = null;   // "POINT|FL" of the forecast wind being edited
   let tlTrkEdit = null;   // point whose TRK −/+ is showing
   let tlTasEdit = null;   // point whose TAS −/+ is showing
-  const tlFwOpen = {Now: false, Active: false, Next: false}; const tlOpen = {Now: false, Next: false};   // NOW and NEXT start folded   // NOW card starts folded (name + time); tap it to open   // forecast-wind strip: tap WIND on a card to show/hide
-  function tlCard(lab, p, extra, turn, isRep){
+  const tlFwOpen = {Now: false, Active: false, Next: false}; const tlOpen = {Now: false, Next: true};   // NOW and NEXT start folded   // NOW card starts folded (name + time); tap it to open   // forecast-wind strip: tap WIND on a card to show/hide
+  function tlCard(lab, p, extra, turn, isRep, act){
     if (!p) return `<div class="tlc"><div class="tlh"><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>—</b><span class="tlx">${extra}</span></div></div>`;
     const cell = (k, v) => `<div><span class="tlk">${k}</span><div class="tlv">${v}</div></div>`;
     const foldable = lab === 'Now' || lab === 'Next', fold = foldable && !tlOpen[lab];
     return `<div class="tlc${lab === 'Active' ? ' tlnext' : ''}${foldable ? ' tlnow' + (fold ? ' fold' : '') : ''}"><div class="tlh"${foldable ? ` data-fold="${lab}"` : ''}><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>${ofpEsc(p[0])}</b>${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}${isRep ? '<small class="tlrep">(report to ATC)</small>' : ''}<span class="tlx">${extra}</span></div>
       <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}</div>
-      <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}"><span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}${turn ? ` <small class="turn">${turn}</small>` : ''}</div>${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset"><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div></div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
+      <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}"><span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}</div>${act && act[5] != null && p[3] != null ? (() => { const q = p.slice(); q[5] = act[5]; q[6] = act[6]; const h = tlHdgN(q); return h == null ? '' : `<div class="tlhdg2"><span class="hdg">${tl3(h)}°</span> <small>with ${ofpEsc(act[0])} wind</small></div>`; })() : ''}${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset"><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div></div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
   }
   const tlAdj = e => ((ofp.tlAdj || {})[e.id]) || 0;
   const tlDct = e => ((ofp.tlDct || {})[e.id]) || null;   // {from: active point, to: direct-to point} (original indices)
@@ -2567,7 +2568,7 @@
       <div class="tllist" id="tlList">${nav.map((p, i) => `<div class="tlr${tlRep(e).has(i) ? ' rep' : ''}" data-i="${i}"><span>${ofpEsc(p[0])}${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}<small class="tlrep">(report)</small></span><span class="${tlAdjC(adj)}">${to ? tlZ(to.ms + p[1] * 60e3) + 'Z' : tlHM(p[1])}</span><span>${tlFL(p)}</span><span>${p[3] != null ? String(p[3]).padStart(3, '0') : ''}</span><span>${tlWind(p)}</span></div>`).join('')}</div>`;
     const setTo = ms => { ofp.tlTo = ofp.tlTo || {}; ofp.tlTo[e.id] = ms; store.set('ofp', ofp); tlRender(e); };   // redraw so the list's UTC times move too
     // ADJ: shifts every waypoint time (e.g. running late in flight) — NINOP 06:53 → 06:54 with one +
-    const adShow = () => { const a = tlAdj(e); $('tlAd').textContent = (a < 0 ? '−' : '+') + tlHM(Math.abs(a)); };
+    const adShow = () => { const a = tlAdj(e), el = $('tlAd'); el.textContent = (a < 0 ? '−' : '+') + tlHM(Math.abs(a)); el.classList.toggle('tladjt', a > 0); el.classList.toggle('tladjg', a < 0); };
     const adSet = k => { ofp.tlAdj = ofp.tlAdj || {}; const v = tlAdj(e) + k; if (v) ofp.tlAdj[e.id] = v; else delete ofp.tlAdj[e.id]; store.set('ofp', ofp); adShow(); tlRender(e); };
     $('tlAdM').onclick = () => adSet(-1); $('tlAdP').onclick = () => adSet(1); adShow();
     // tap a point in the list to mark it as a reporting point (tap again to clear)
@@ -2669,10 +2670,10 @@
       const cur = ci >= 0 ? nav[ci] : null;
       const ya = adj ? ` class="${tlAdjC(adj)}"` : '';
       const nn = nav[ci + 2], dct = tlDct(e);
-      $('tlCards').innerHTML = tlCard('Now', cur, cur ? `<span${ya}>${tlHM(cur[1])} · ${tlZ(to.ms + cur[1] * 60e3)}Z</span>` : (sec < 0 ? 'before take-off' : 'climbing out'), '', cur && rep.has(cur.oi))
+      $('tlCards').innerHTML = tlCard('Now', cur, cur ? `${tlHM(cur[1])} · <span${ya}>${tlZ(to.ms + cur[1] * 60e3)}Z</span>` : (sec < 0 ? 'before take-off' : 'climbing out'), '', cur && rep.has(cur.oi))
         + tlCard('Active', nx, nx ? `${dct && dct.to === nx.oi ? '<span class="tldct">DCT</span> ' : ''}<span id="tlIn"></span> · <span${ya}>${tlZ(to.ms + nx[1] * 60e3)}Z</span>` : 'arrived',
-                 nx && cur ? tlTurn([...nav.slice(0, ci + 1)].reverse().find(q => q[3] != null), nx) : '', nx && rep.has(nx.oi))
-        + (nn ? tlCard('Next', nn, `<span${ya}>${tlZ(to.ms + nn[1] * 60e3)}Z</span>`, tlTurn(nx, nn), rep.has(nn.oi)) : '');
+                 '', nx && rep.has(nx.oi))
+        + (nn ? tlCard('Next', nn, `<span${ya}>${tlZ(to.ms + nn[1] * 60e3)}Z</span>`, '', rep.has(nn.oi), nx) : '');
       const curOi = cur ? cur.oi : -1, nxOi = nx ? nx.oi : -1, nnOi = nn ? nn.oi : -1;
       document.querySelectorAll('#tlList .tlr').forEach(r => { const i = +r.dataset.i; r.classList.toggle('now', i === curOi); r.classList.toggle('next', i === nxOi); r.classList.toggle('nnext', i === nnOi); r.classList.toggle('past', i < curOi); r.classList.toggle('skip', !!dct && i > dct.from && i < dct.to); });
     }
