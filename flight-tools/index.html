@@ -406,7 +406,8 @@
   .tlg4{grid-template-columns:.8fr 1.2fr .8fr .6fr;margin-bottom:4px}
   .tlg3{grid-template-columns:minmax(0,1.25fr) minmax(0,1.1fr) minmax(0,.65fr)}
   .tltrk .tlv{white-space:normal}
-  .tlnx{display:inline-block;white-space:nowrap}
+  .tlnx{display:block;white-space:nowrap;margin-top:3px}
+  .tlnx .tlk{display:block;font-size:9px;margin-bottom:1px}
   .tltas .tltrkset{flex-wrap:wrap;gap:4px}
   #ofpOut .tltas .tltrkset .btn{width:30px}
   #ofpOut .tltas .tltrkset .btn[data-tasd="0"]{width:64px}
@@ -1106,7 +1107,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.42';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.43';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2519,7 +2520,7 @@
     const foldable = lab === 'Now' || lab === 'Next', fold = foldable && !tlOpen[lab];
     return `<div class="tlc${lab === 'Active' ? ' tlnext' : ''}${foldable ? ' tlnow' + (fold ? ' fold' : '') : ''}"><div class="tlh"${foldable ? ` data-fold="${lab}"` : ''}><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>${ofpEsc(p[0])}</b>${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}${isRep ? '<small class="tlrep">(report to ATC)</small>' : ''}<span class="tlx">${extra}</span></div>
       <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}</div>
-      <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}"><span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}${act && p[5] != null && act[3] != null ? (() => { const q = act.slice(); q[5] = p[5]; q[6] = p[6]; const h = tlHdgN(q); return h == null ? '' : ` <span class="tlnx">→ <span class="hdg">${tl3(h)}°</span></span>`; })() : ''}</div>${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset"><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div></div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
+      <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}"><span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}${act && p[5] != null && act[3] != null ? (() => { const q = act.slice(); q[5] = p[5]; q[6] = p[6]; const h = tlHdgN(q); return h == null ? '' : `<span class="tlnx"><span class="tlk">Turn:</span>→ <span class="hdg">${tl3(h)}°</span></span>`; })() : ''}</div>${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset"><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div></div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
   }
   const tlAdj = e => ((ofp.tlAdj || {})[e.id]) || 0;
   const tlDct = e => ((ofp.tlDct || {})[e.id]) || null;   // {from: active point, to: direct-to point} (original indices)
