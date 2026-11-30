@@ -1119,7 +1119,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.45';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.46';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2046,9 +2046,13 @@
     if (!o.nav){
       const nav = [], l1 = /^(-?[A-Z0-9]{2,7})\s+(?:\d{3}\.\d{1,2}\s+)?(\d\d)\.(\d\d)\s+\d+\.\d\d\s+\.\.\./,
             co = /^([NS]\d\d \d\d\.\d)\s+([EW]\d{3} \d\d\.\d)\s+(.*)$/;
-      let pend = null;
+      // Redispatch plans print a second nav log after the destination (redispatch point → initial destination, e.g. PEPIK → EDDM):
+      // stop at the planned destination, or as soon as the times go backwards
+      const arrI = o.hdr && o.hdr.arrI; let pend = null, done = false;
       (o._navL || []).forEach(({l}) => {
+        if (done) return;
         const t = l.trim(), a = t.match(l1);
+        if (a && nav.length && +a[2] * 60 + +a[3] < nav[nav.length - 1][1]){ done = true; return; }
         if (a){ const tv = t.match(/\.{5}\s+(\d{3})(?:\s+(\d{3})(?=\s+\d\d\.\d))?/); pend = {n: a[1], t: +a[2] * 60 + +a[3], tas: tv ? +tv[1] : null, vws: tv && tv[2] ? +tv[2] : null}; return; }
         const c = pend && t.match(co); if (!c) return;
         const k = c[3].replace(/\*/g, ' ').split(/\s+/).filter(Boolean); let i = 0;
@@ -2062,6 +2066,7 @@
         if (/^\d{5}$/.test(k[i])){ r.wd = +k[i].slice(0, 2) * 10; r.ws = +k[i].slice(2); i++; }   // FWIND: 2-digit direction (tens of degrees) + 3-digit speed, e.g. 27112 = 270°/112
         if (/^\d{3}$/.test(k[i])) r.gs = +k[i++];
         nav.push([pend.n, pend.t, r.fl, r.trk, r.pdn, r.wd, r.ws, r.gs, r.dis, pend.tas, r.msa, pend.vws]);
+        if (arrI && pend.n === arrI) done = true;
         pend = null;
       });
       if (nav.length >= 3){ o.nav = nav; o.navV = 4; }   // [name, ACTM min, FL|CLB|DES, IMT, PDN, wind dir, wind kt, GS, dist, TAS, MSA, VWS]
@@ -2074,6 +2079,10 @@
   }
 
   let ofp = store.get('ofp', {recent: [], cur: null});
+  // saved redispatch OFPs: drop the second nav log (redispatch point → initial destination) that older versions appended
+  (ofp.recent || []).forEach(r => { const n = r.data && r.data.nav; if (!n || n.length < 3) return; const arrI = r.data.hdr && r.data.hdr.arrI;
+    let k = n.findIndex((p, i) => (i && p[1] < n[i - 1][1]) || (arrI && i > 0 && n[i - 1][0] === arrI));
+    if (k > 2){ r.data.nav = n.slice(0, k); store.set('ofp', ofp); } });
   const ofpEsc = v => esc(String(v));
   const hhmmZ = v => v ? v.slice(0,2) + ':' + v.slice(2) + '<small>Z</small>' : null;
   function ofpField(k, v, wide, cls, num){
