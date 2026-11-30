@@ -405,8 +405,9 @@
   .tlv{font-size:17px;white-space:nowrap}
   .tlg4{grid-template-columns:.8fr 1.2fr .8fr .6fr;margin-bottom:4px}
   .tlg3{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(0,.55fr)}
-  #tlCards .tlg{text-align:center}
-  #tlCards .tlg .tltrkset{justify-content:center}
+  /* columns spread across the full width (last one at the right edge), each item left-aligned */
+  #tlCards .tlg4{grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr) minmax(0,1fr) max-content}
+  #tlCards .tlg3{grid-template-columns:minmax(0,1.65fr) minmax(0,1.25fr) max-content}
   .tltrk .tlv{white-space:nowrap}
   .tlnx{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;white-space:nowrap;margin-left:4px;line-height:1.05}
   .tlnx .tlk{display:block;font-size:8px;margin:0}
@@ -1121,7 +1122,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.47';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.48';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
