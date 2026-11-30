@@ -475,6 +475,18 @@
   #ofpOut .tltrkset .btn[data-trkd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
+  /* waypoint cards ~15% smaller */
+  #tlCards .tlh b{font-size:17px}
+  #tlCards .tlx{font-size:10.5px}
+  #tlCards .tlk{font-size:8.5px}
+  #tlCards .tlv{font-size:13px}
+  #tlCards .tlfw{font-size:9.5px}
+  #tlCards .tlfw .tlk{font-size:8px}
+  #tlCards .tlnx .tlk{font-size:8px}
+  #tlCards .tlg{gap:2px 10px}
+  #tlCards .tlc{padding:5px 9px}
+  #tlCards .tltrkset .btn{height:24px;width:30px;font-size:13px}
+  #tlCards .tlwed b{font-size:13px}
   .tlnow.fold .tlg,.tlnow.fold .tlfw{display:none}
   .tlnow.fold .tlh{margin-bottom:0}
   .tlnow .tlh::after{content:'▾';font-size:10px;color:var(--dim);margin-left:6px}
@@ -1107,7 +1119,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.43';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.44';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
