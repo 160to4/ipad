@@ -1100,7 +1100,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.38';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.39';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2980,7 +2980,15 @@
   }
   const ftMin = d => d.ft ? (+d.ft.split('.')[0]) * 60 + (+d.ft.split('.')[1]) : null;
   function ldgPlanMs(d){ const s0 = stdMs(d), f = ftMin(d); return s0 == null || f == null ? null : s0 + ((crOfp.taxi != null ? crOfp.taxi : 15) + f) * 60e3; }
-  function ldgMs(e){ const set = (ofp.ldgT || {})[e.id]; return set != null ? set : ldgPlanMs(e.data); }
+  // landing time: set by hand on LDG › actual T/O (set on CRZ) + flight time + ADJ › planned (STD + taxi + flight time)
+  function ldgMs(e){
+    const set = (ofp.ldgT || {})[e.id]; return set != null ? set : ldgAutoMs(e);
+  }
+  function ldgAutoMs(e){
+    const to = (ofp.tlTo || {})[e.id], f = ftMin(e.data);
+    if (to != null && f != null) return to + (f + (((ofp.tlAdj || {})[e.id]) || 0)) * 60e3;
+    return ldgPlanMs(e.data);
+  }
   const zHM = ms => { const d = new Date(ms); return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); };
   function ldgTopHtml(e){
     const ms = ldgMs(e);
@@ -2992,7 +3000,7 @@
         <div class="tlarr" id="ldgSta"></div></div></div>`;
   }
   function ldgBind(e){
-    const setMs = ms => { ofp.ldgT = ofp.ldgT || {}; const p = ldgPlanMs(e.data); if (p != null && ms === p) delete ofp.ldgT[e.id]; else ofp.ldgT[e.id] = ms; store.set('ofp', ofp); $('ldgT').value = zHM(ms); ldgTick(); };
+    const setMs = ms => { ofp.ldgT = ofp.ldgT || {}; const p = ldgAutoMs(e); if (p != null && ms === p) delete ofp.ldgT[e.id]; else ofp.ldgT[e.id] = ms; store.set('ofp', ofp); $('ldgT').value = zHM(ms); ldgTick(); };
     $('ofpOut').querySelectorAll('[data-ldgt]').forEach(b => b.onclick = () => { const ms = ldgMs(e); if (ms != null) setMs(ms + (+b.dataset.ldgt) * 60e3); });
     bind24($('ldgT'), v => { if (!v || document.activeElement === $('ldgT')) return; const cur = ldgMs(e) || Date.now(), [h, m] = v.split(':').map(Number), b0 = new Date(cur);
       let ms = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), h, m); if (ms - cur > 12 * 3600e3) ms -= 864e5; else if (cur - ms > 12 * 3600e3) ms += 864e5;
@@ -3003,6 +3011,7 @@
     const cd = $('ldgCd'); if (!cd) return;
     const e = ofp.recent.find(r => r.id === ofp.cur); if (!e) return;
     const ms = ldgMs(e); if (ms == null){ cd.textContent = '--:--:--'; return; }
+    const li = $('ldgT'); if (li && document.activeElement !== li && li.value !== zHM(ms)) li.value = zHM(ms);   // follows T/O / ADJ changes
     if (window.fdtPaLand){ const r = Math.round(ms / 300e3) * 300e3; window.fdtPaLand(zHM(r)); }   // PA landing time = LDG time to the nearest 5 min
     const sec = Math.floor((ms - Date.now()) / 1000), a = Math.abs(sec);
     cd.textContent = (sec < 0 ? '+' : '') + pad2(Math.floor(a / 3600)) + ':' + pad2(Math.floor(a / 60) % 60) + ':' + pad2(a % 60);
