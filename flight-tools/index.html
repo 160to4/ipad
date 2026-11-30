@@ -361,7 +361,7 @@
   .vref b{font-size:1.25em;font-weight:600}
   .vref .dimtxt{color:var(--dim);font-weight:400}
   .vref .vbuf{margin-left:10px;color:var(--dim);font-weight:400;font-size:.85em}
-  .crewhd{display:flex;align-items:center;gap:8px}
+  .crewhd{display:flex;align-items:center;gap:8px;grid-column:1/-1}
   .crewclr{font:inherit;font-size:9px;letter-spacing:.05em;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px;cursor:pointer}
   .ofpf.zfwf{row-gap:6px;align-items:center}
   .ofpf .zfwv{display:flex;align-items:center;white-space:nowrap}
@@ -552,6 +552,7 @@
   .scanb{display:inline-block;margin-top:6px;cursor:pointer}
   #crewMsg,#paxMsg{font-size:11px;color:var(--dim);line-height:1.3;display:block;text-align:right;grid-column:1/-1;justify-self:end;max-width:100%}
   .crewhd .scanb{margin-top:0}
+  .crewhd #crewMsg{margin-left:auto;grid-column:auto;text-transform:none;letter-spacing:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .paxf > .k .scanb{display:flex;width:max-content;margin-top:6px;margin-left:0}
   .pobl{display:block;margin-top:6px;font-size:10px;color:var(--dim);letter-spacing:.06em}
   .pobl b{display:block;font-size:20px;color:var(--text);font-weight:600;letter-spacing:0}
@@ -1132,7 +1133,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.53';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.54';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2193,7 +2194,7 @@
     const cin = (k, ph) => `<input class="crewin" data-crew="${k}" data-id="${e.id}" value="${ofpEsc(crew[k] || '')}" placeholder="${ph}" autocapitalize="words" autocomplete="off" spellcheck="false">`;
     // Crew: labels sit under "CREW" in the left column, so the boxes get the full right column
     const crewRow = (lab, inner) => `<div class="k crewk">${lab}</div><div class="v crewv">${inner}</div>`;
-    const crewHtml = `<div class="ofpf crewf"><div class="k crewhd">Crew <button class="crewclr" id="crewClr">Clear</button><label class="crewclr scanb">Scan<input type="file" accept="image/*" data-scan="crew" hidden></label></div><div class="calc" id="crewMsg"></div>
+    const crewHtml = `<div class="ofpf crewf"><div class="k crewhd">Crew <button class="crewclr" id="crewClr">Clear</button><label class="crewclr scanb">Scan<input type="file" accept="image/*" data-scan="crew" hidden></label><span class="calc" id="crewMsg"></span></div>
       ${crewRow('IFM', cin('ifm', ''))}
       ${crewRow('CS', cin('chief', ''))}
       ${crewRow('LS', cin('ls1', ''))}
