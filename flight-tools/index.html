@@ -477,6 +477,14 @@
   #ofpOut .tltrkset .btn[data-trkd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
+  .tlfc .tlh b{font-size:17px}
+  .tlfc.nxt .tlh b{color:var(--mag)}
+  .tlfn{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .tlfr{display:grid;grid-template-columns:44px 1fr auto;align-items:baseline;gap:6px;font-size:14px;font-variant-numeric:tabular-nums;padding:2px 0}
+  .tlfr small,.tlfl small{color:var(--dim);font-size:10px}
+  .tlfin{font-size:11px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+  .tlfl{display:grid;grid-template-columns:50px minmax(0,1fr) auto auto;gap:8px;align-items:baseline;padding:4px 6px;border-bottom:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+  .tlfl b{font-weight:600}
   /* waypoint cards ~15% smaller */
   #tlCards .tlh b{font-size:17px}
   #tlCards .tlx{font-size:10.5px}
@@ -1133,7 +1141,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.56';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.57';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2612,8 +2620,8 @@
         <span class="tladj" id="tlAd"></span>
         <button class="btn small" id="tlAdP" aria-label="Waypoint times 1 minute later">+</button></div>
       <div class="tlal" id="tlAl"></div>
-      <div id="tlCards"></div>
-      <div class="tllist" id="tlList">${nav.map((p, i) => `<div class="tlr${tlRep(e).has(i) ? ' rep' : ''}" data-i="${i}"><span>${ofpEsc(p[0])}${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}<small class="tlrep">(report)</small></span><span class="${tlAdjC(adj)}">${to ? tlZ(to.ms + p[1] * 60e3) + 'Z' : tlHM(p[1])}</span><span>${tlFL(p)}</span><span>${p[3] != null ? String(p[3]).padStart(3, '0') : ''}</span><span>${tlWind(p)}</span></div>`).join('')}</div>`;
+      ${ofp.fir ? '<div id="tlFir"></div>' : `<div id="tlCards"></div>
+      <div class="tllist" id="tlList">${nav.map((p, i) => `<div class="tlr${tlRep(e).has(i) ? ' rep' : ''}" data-i="${i}"><span>${ofpEsc(p[0])}${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}<small class="tlrep">(report)</small></span><span class="${tlAdjC(adj)}">${to ? tlZ(to.ms + p[1] * 60e3) + 'Z' : tlHM(p[1])}</span><span>${tlFL(p)}</span><span>${p[3] != null ? String(p[3]).padStart(3, '0') : ''}</span><span>${tlWind(p)}</span></div>`).join('')}</div>`}`;
     const setTo = ms => { ofp.tlTo = ofp.tlTo || {}; ofp.tlTo[e.id] = ms; store.set('ofp', ofp); tlRender(e); };   // redraw so the list's UTC times move too
     // ADJ: shifts every waypoint time (e.g. running late in flight) — NINOP 06:53 → 06:54 with one +
     const adShow = () => { const a = tlAdj(e), el = $('tlAd'); el.textContent = (a < 0 ? '−' : '+') + tlHM(Math.abs(a)); el.classList.toggle('tladjt', a > 0); el.classList.toggle('tladjg', a < 0); };
@@ -2621,7 +2629,7 @@
     $('tlAdM').onclick = () => adSet(-1); $('tlAdP').onclick = () => adSet(1); adShow();
     // tap a point in the list to mark it as a reporting point (tap again to clear)
     // tap a point → DIRECT TO / REPORT TO ATC under it (tap the point again to close)
-    $('tlList').onclick = ev => {
+    ($('tlList') || {}).onclick = ev => {
       const act = ev.target.closest('[data-act]');
       if (act){
         const i = +act.dataset.i;
@@ -2649,7 +2657,7 @@
       const base = new Date(t ? t.ms : Date.now()); let ms = Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), h, m);
       if (ms - Date.now() > 12 * 3600e3) ms -= 864e5; else if (Date.now() - ms > 18 * 3600e3) ms += 864e5;
       if (!t || ms !== t.ms) setTo(ms); });
-    $('tlCards').onclick = ev => {
+    ($('tlCards') || {}).onclick = ev => {
       const td = ev.target.closest('[data-trkd]');
       if (td){ const i = +td.dataset.i, k = +td.dataset.trkd; ofp.tlTrk = ofp.tlTrk || {}; const m = ofp.tlTrk[e.id] = ofp.tlTrk[e.id] || {};
         if (!k) delete m[i]; else { const base = m[i] != null ? m[i] : e.data.nav[i][3]; m[i] = ((base + k - 1) % 360 + 360) % 360 + 1; }
@@ -2691,6 +2699,40 @@
       : '<div class="tla"><span class="dimtxt">Nothing coming up</span></div>');
   }
   let tlLast = -2;
+  // ---------- FIR mode (tap CRZ again): current FIR, next FIR, then the rest
+  // entry point = the waypoint with the same time as the FIR line; if none, the waypoint before it ("after XXXXX"); exit = next FIR's entry
+  function tlFirSegs(e, nav){
+    const segs = [];
+    nav.forEach((p, i) => { if (!p[0].startsWith('-')) return;
+      let j = nav.findIndex((q, k) => !q[0].startsWith('-') && q[1] === p[1] && Math.abs(k - i) <= 3), name, after = false;
+      if (j < 0){ for (j = i - 1; j >= 0 && nav[j][0].startsWith('-'); j--); after = true; }
+      name = j >= 0 ? nav[j][0] : (e.data.hdr && e.data.hdr.depI) || 'DEP';
+      segs.push({code: p[0].slice(1), t: p[1], pt: name, after, tp: after || j < 0 ? p[1] : nav[j][1]}); });
+    const last = nav[nav.length - 1];
+    segs.forEach((g, k) => { const n = segs[k + 1]; g.x = n ? {pt: n.pt, after: n.after, t: n.tp} : {pt: last[0], after: false, t: last[1]}; });
+    return segs;
+  }
+  function tlFirDraw(e, nav, el, sec, to, adj, full){
+    const box = $('tlFir'); if (!box) return;
+    const segs = tlFirSegs(e, nav), ya = adj ? ` class="${tlAdjC(adj)}"` : '';
+    let ci = -1; segs.forEach((g, k) => { if (g.t <= el) ci = k; });
+    const z = t => `<span${ya}>${tlZ(to.ms + t * 60e3)}Z</span>`;
+    const pt = (n, after) => `${after ? '<small>after</small> ' : ''}<b>${ofpEsc(n)}</b>`;
+    if (full){
+      const card = (lab, g, cls) => !g ? '' : `<div class="tlc tlfc ${cls}"><div class="tlh"><span class="tlk">${lab}</span><b>${ofpEsc(g.code)}</b><span class="tlfn">${ofpEsc(tlFirName(g.code))}</span></div>
+        <div class="tlfr"><span class="tlk">Entry</span><span>${pt(g.pt, g.after)}</span><span>${z(g.t)}</span></div>
+        <div class="tlfr"><span class="tlk">Exit</span><span>${pt(g.x.pt, g.x.after)}</span><span>${z(g.x.t)}</span></div>
+        <div class="tlfin" id="tlFin${cls}"></div></div>`;
+      const cur = segs[ci], nxt = segs[ci + 1];
+      box.innerHTML = (cur ? card('Current', cur, 'cur') : `<div class="tlc tlfc cur"><div class="tlh"><span class="tlk">Current</span><b>${ofpEsc((e.data.hdr && e.data.hdr.depI) || 'DEP')}</b><span class="tlfn">departure</span></div><div class="tlfin" id="tlFincur"></div></div>`)
+        + card('Next', nxt, 'nxt')
+        + (segs.length > ci + 2 ? `<div class="tllist tlflist">${segs.slice(ci + 2).map(g => `<div class="tlfl"><b>${ofpEsc(g.code)}</b><span class="tlfn">${ofpEsc(tlFirName(g.code))}</span><span>${pt(g.pt, g.after)}</span><span>${z(g.t)}</span></div>`).join('')}</div>` : '');
+    }
+    const cur = segs[ci], nxt = segs[ci + 1], fc = $('tlFincur'), fn = $('tlFinnxt');
+    const exitT = cur ? cur.x.t : nxt ? nxt.t : null;
+    if (fc) fc.textContent = exitT != null ? 'exit in ' + tlHMS(Math.max(0, exitT * 60 - sec)) : '';
+    if (fn && nxt) fn.textContent = 'entry in ' + tlHMS(Math.max(0, nxt.t * 60 - sec));
+  }
   function tlTick(force){
     if (!ofp.tlv || !$('tlUtc')) return;
     const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !e.data.nav) return;
@@ -2713,6 +2755,8 @@
     let ci = -1; nav.forEach((p, i) => { if (p[1] <= el) ci = i; });
     // countdown to the next point refreshes every second; the cards only when we pass a point
     const nx = nav[ci + 1];
+    if ($('tlFir')){ tlFirDraw(e, nav, el, sec, to, adj, force || ci !== tlLast); tlLast = ci;
+      if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN); return; }
     if (force || ci !== tlLast){
       tlLast = ci;
       const cur = ci >= 0 ? nav[ci] : null;
@@ -3023,6 +3067,7 @@
     const m = ofpModeNow();
     document.querySelectorAll('#ofpMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     const pre = document.querySelector('#ofpMode [data-m="pre"]'); pre.innerHTML = 'PRE FLT' + (ofp.brief ? '<small class="brtag">(brief)</small>' : '');
+    document.querySelector('#ofpMode [data-m="crz"]').innerHTML = 'CRZ' + (ofp.fir ? '<small class="brtag">(FIR)</small>' : '');
     $('ldgPA').hidden = m !== 'ldg';
   }
   const setOfpMode = m => { ofp.mode = m; ofp.tlv = m === 'crz'; store.set('ofp', ofp); ofpModePaint(); ofpRender(); };
@@ -3030,6 +3075,7 @@
   // tapping PRE FLT while already on it switches BRIEF on/off
   $('ofpMode').addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return;
     if (b.dataset.m === 'pre' && ofpModeNow() === 'pre'){ ofp.brief = !ofp.brief; store.set('ofp', ofp); ofpModePaint(); ofpRender(); return; }
+    if (b.dataset.m === 'crz' && ofpModeNow() === 'crz'){ ofp.fir = !ofp.fir; store.set('ofp', ofp); ofpModePaint(); ofpRender(); return; }
     setOfpMode(b.dataset.m); });
 
   // LDG countdown: landing time defaults to STD + taxi + flight time; −/+ or type to change it (saved per OFP)
