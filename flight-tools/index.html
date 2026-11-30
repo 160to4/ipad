@@ -1093,6 +1093,17 @@
   </div>
 </div>
 
+<div class="modal" id="homeModal">
+  <div class="box" style="text-align:left">
+    <div class="label" style="margin-bottom:8px">Home button — one-time setup</div>
+    <p class="unit" style="line-height:1.5;margin:0 0 14px">The Home button runs a Shortcut called <b>Home</b>. To make it:<br>
+      1. Open the <b>Shortcuts</b> app and tap <b>+</b><br>
+      2. Add the action <b>Go to Home Screen</b><br>
+      3. Name the shortcut exactly <b>Home</b> and tap Done<br>
+      The first time, tap <b>Allow</b> if iPad asks to open Shortcuts.</p>
+    <div class="btns" style="justify-content:space-between"><button class="btn small ghost" id="homeLater">Not now</button><a class="btn small go" id="homeGo" href="shortcuts://run-shortcut?name=Home" target="_top">It's made — go Home</a></div>
+  </div>
+</div>
 <div class="modal" id="appModal">
   <div class="box appbox">
     <div class="label" style="margin-bottom:8px">App buttons</div>
@@ -1121,7 +1132,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.50';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.51';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3349,9 +3360,9 @@
   ];
   // Default buttons: [label, link]. "shortcut:Open X" runs the Shortcut named "Open X" (Shortcuts → Open App → X).
   const APP_DEFAULTS = [
-    ['FD pro','flitedeckx.jeppesen://'], ['OPT','opt.boeing://'], ['eWAS','ewas://'], ['ELB','shortcut:Open ELB'],
-    ['Sign','shortcut:Open PilotSign'], ['Aviator','iavdashboard://'], ['Pulse','flightpulse://'],
-    ['Orlando','orlando://'], ['AXIS','shortcut:Open AXIS']
+    ['FD pro','flitedeckx.jeppesen://'], ['OPT','opt.boeing://'], ['eWAS','ewas://'], ['Aviator','iavdashboard://'],
+    ['Pulse','flightpulse://'], ['Orlando','orlando://'], ['PDF','shareddocuments://'], ['Photos','photos-redirect://'],
+    ['Notes','mobilenotes://']
   ];
   if (store.get('appsSet', 0) < 2){ store.set('apps', APP_DEFAULTS); store.set('appsSet', 2); }   // one-time switch to these defaults
   // confirmed working links (set on existing buttons too)
@@ -3390,6 +3401,10 @@
   const readRows = () => [...$('appRows').querySelectorAll('.arow')].map(r => [r.querySelector('.lbl').value.trim(), r.querySelector('.lnk').value.trim()]);
   $('appPreset').innerHTML = '<option value="">Preset…</option>' + APP_PRESETS.map((p, i) => `<option value="${i}">${esc(p[0])}</option>`).join('');
   $('appAdd').onclick = () => { const l = readRows(); const p = APP_PRESETS[$('appPreset').value]; l.push(p ? [p[0].replace(/ \(.*\)$/, ''), p[1]] : ['', '']); appRows(l); $('appPreset').value = ''; };
+  // Home: until the user confirms the shortcut exists, the first tap explains how to make it
+  document.querySelector('.apphome').addEventListener('click', ev => { if (store.get('homeOk', 0)) return; ev.preventDefault(); $('homeModal').classList.add('show'); });
+  $('homeLater').onclick = () => $('homeModal').classList.remove('show');
+  $('homeGo').addEventListener('click', () => { store.set('homeOk', 1); $('homeModal').classList.remove('show'); });
   $('appEdit').onclick = () => { appRows(apps); $('appModal').classList.add('show'); };
   $('appCancel').onclick = () => $('appModal').classList.remove('show');
   $('appSave').onclick = () => {
