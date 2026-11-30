@@ -411,9 +411,8 @@
   .tltrk .tlv{white-space:nowrap}
   .tltrkg{display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:6px}
   #tlCards .tlg > div > .tlk,#tlCards .tltrkg > .tlk{display:block;line-height:14px}
-  .tltas .tltrkset{flex-wrap:wrap;gap:4px}
-  #ofpOut .tltas .tltrkset .btn{width:30px}
-  #ofpOut .tltas .tltrkset .btn[data-tasd="0"]{width:64px}
+  .tltasrow{justify-content:flex-end;gap:4px;margin:4px 0 2px}
+  #ofpOut .tltasrow .btn[data-tasd="0"]{width:auto;padding:0 10px}
   #ofpOut .tltrkset .btn[data-tasd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tltas{cursor:pointer}
   .tltasset{align-items:center;margin:0 0 6px}
@@ -1122,7 +1121,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.49';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.50';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2546,7 +2545,7 @@
       <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}</div>
       <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}">${(() => { const h = act && p[5] != null && act[3] != null ? (() => { const q = act.slice(); q[5] = p[5]; q[6] = p[6]; return tlHdgN(q); })() : null;
         return h == null ? `<span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}</div>`
-          : `<div class="tltrkg"><span class="tlk">TRK / HDG</span><span class="tlk">Turn:</span><div class="tlv">${tlTH(p)}</div><div class="tlv">→ <span class="hdg">${tl3(h)}°</span></div></div>`; })()}${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset"><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div></div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
+          : `<div class="tltrkg"><span class="tlk">TRK / HDG</span><span class="tlk">Turn:</span><div class="tlv">${tlTH(p)}</div><div class="tlv">→ <span class="hdg">${tl3(h)}°</span></div></div>`; })()}${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div></div></div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset tltasrow">${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}<button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button></div>` : ''}${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
   }
   const tlAdj = e => ((ofp.tlAdj || {})[e.id]) || 0;
   const tlDct = e => ((ofp.tlDct || {})[e.id]) || null;   // {from: active point, to: direct-to point} (original indices)
