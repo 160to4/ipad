@@ -1133,7 +1133,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.54';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.55';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2168,7 +2168,17 @@
     const line2 = below ? `2000ft below: ${kg(below, '+')}` : '';
     return [line1, line2].filter(Boolean).join('<br>') || null;
   }
+  // re-render without jumping: keep the scroll position (rebuilding the page briefly shrinks it, which snaps the scroll to the top)
+  let ofpLastMode = null;
   function ofpRender(){
+    const scs = [document.querySelector('main'), $('view-ofp')].filter(Boolean), tops = scs.map(x => x.scrollTop);
+    const same = ofpLastMode === ofp.mode; ofpLastMode = ofp.mode;
+    ofpRender0();
+    if (!same) return;
+    const fix = () => scs.forEach((x, i) => { if (Math.abs(x.scrollTop - tops[i]) > 1) x.scrollTop = tops[i]; });
+    fix(); requestAnimationFrame(fix);
+  }
+  function ofpRender0(){
     const e = ofp.recent.find(r => r.id === ofp.cur), box = $('ofpOut');
     $('ofpRecent').innerHTML = ofp.recent.length ? ofp.recent.map(r => `<option value="${r.id}">${ofpEsc(r.label)}</option>`).join('') : '<option value="">No OFPs loaded yet</option>';
     $('ofpRecent').value = ofp.cur || '';
