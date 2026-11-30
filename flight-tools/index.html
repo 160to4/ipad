@@ -403,7 +403,12 @@
   .tlx{margin-left:auto;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
   .tlg{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;font-variant-numeric:tabular-nums}
   .tlv{font-size:17px;white-space:nowrap}
-  .tlg4{grid-template-columns:.8fr 1.2fr .8fr .6fr;margin-bottom:4px}
+  .tlg4{grid-template-columns:.8fr 1.1fr .7fr .6fr .7fr;margin-bottom:4px}
+  .tltas{cursor:pointer}
+  .tltasset{align-items:center;margin:0 0 6px}
+  .tltasset b{min-width:34px;text-align:center}
+  #ofpOut .tltasset .btn[data-tasd="-10"],#ofpOut .tltasset .btn[data-tasd="10"]{width:40px;font-size:12px}
+  #ofpOut .tltasset .btn[data-tasd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .tlk{font-size:9px}
   body.compact .tlv{font-size:15px}
   .tlg small,.tllist small{font-size:.75em;color:var(--dim)}
@@ -1095,7 +1100,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.37';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.38';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2494,19 +2499,20 @@
         + `<span>${sg(t)}° <small>${sg(isa)}</small></span></div>`; }).join('')}</div>`
       + (ek ? (() => { const fl = +ek.split('|')[1], w = fw.find(x => x[0] === fl);
           return `<div class="tlwed"><span class="tlk">FL${fl}</span>
-            <span class="tlk">DIR</span><button class="btn small" data-fwd="d-10">−</button><b>${String(w[1] === 0 ? 360 : w[1]).padStart(3, '0')}</b><button class="btn small" data-fwd="d10">+</button>
-            <span class="tlk">KT</span><button class="btn small" data-fwd="s-5">−</button><b>${w[2]}</b><button class="btn small" data-fwd="s5">+</button>
+            <span class="tlk">DIR</span><button class="btn small" data-fwd="d-1">−</button><b>${String(w[1] === 0 ? 360 : w[1]).padStart(3, '0')}</b><button class="btn small" data-fwd="d1">+</button>
+            <span class="tlk">KT</span><button class="btn small" data-fwd="s-1">−</button><b>${w[2]}</b><button class="btn small" data-fwd="s1">+</button>
             ${w[4] ? '<button class="btn small" data-fwd="r">OFP</button>' : ''}</div>`; })() : '');
   }
   let tlFwEdit = null;   // "POINT|FL" of the forecast wind being edited
   let tlTrkEdit = null;   // point whose TRK −/+ is showing
+  let tlTasEdit = null;   // point whose TAS −/+ is showing
   const tlFwOpen = {Now: false, Active: false, Next: false}; const tlOpen = {Now: false, Next: false};   // NOW and NEXT start folded   // NOW card starts folded (name + time); tap it to open   // forecast-wind strip: tap WIND on a card to show/hide
   function tlCard(lab, p, extra, turn, isRep){
-    if (!p) return `<div class="tlc"><div class="tlh"><span class="tlk">${lab}</span><b>—</b><span class="tlx">${extra}</span></div></div>`;
+    if (!p) return `<div class="tlc"><div class="tlh"><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>—</b><span class="tlx">${extra}</span></div></div>`;
     const cell = (k, v) => `<div><span class="tlk">${k}</span><div class="tlv">${v}</div></div>`;
     const foldable = lab === 'Now' || lab === 'Next', fold = foldable && !tlOpen[lab];
-    return `<div class="tlc${lab === 'Active' ? ' tlnext' : ''}${foldable ? ' tlnow' + (fold ? ' fold' : '') : ''}"><div class="tlh"${foldable ? ` data-fold="${lab}"` : ''}><span class="tlk">${lab}</span><b>${ofpEsc(p[0])}</b>${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}${isRep ? '<small class="tlrep">(report to ATC)</small>' : ''}<span class="tlx">${extra}</span></div>
-      <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}</div>
+    return `<div class="tlc${lab === 'Active' ? ' tlnext' : ''}${foldable ? ' tlnow' + (fold ? ' fold' : '') : ''}"><div class="tlh"${foldable ? ` data-fold="${lab}"` : ''}><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>${ofpEsc(p[0])}</b>${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}${isRep ? '<small class="tlrep">(report to ATC)</small>' : ''}<span class="tlx">${extra}</span></div>
+      <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}<div class="tltas" data-tas="${p.oi}"><span class="tlk">TAS</span><div class="tlv${p.tasSet ? ' tladjt' : ''}">${p[9] != null ? p[9] : '—'}</div></div></div>${tlTasEdit === p.oi && p[9] != null ? `<div class="tltrkset tltasset"><span class="tlk">TAS</span><button class="btn small" data-tasd="-10" data-i="${p.oi}">−10</button><button class="btn small" data-tasd="-1" data-i="${p.oi}">−</button><b>${p[9]}</b><button class="btn small" data-tasd="1" data-i="${p.oi}">+</button><button class="btn small" data-tasd="10" data-i="${p.oi}">+10</button>${p.tasSet ? `<button class="btn small" data-tasd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}
       <div class="tlg">${`<div class="tltrk" data-trk="${p.oi}"><span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}${turn ? ` <small class="turn">${turn}</small>` : ''}</div>${tlTrkEdit === p.oi && p[3] != null ? `<div class="tltrkset"><button class="btn small" data-trkd="-1" data-i="${p.oi}">−</button><button class="btn small" data-trkd="1" data-i="${p.oi}">+</button>${p.trkSet ? `<button class="btn small" data-trkd="0" data-i="${p.oi}">OFP</button>` : ''}</div>` : ''}</div>`}${tlFw(p) ? `<div class="tlwtap" data-fwt="${lab}"><span class="tlk">WIND <span class="tlchev">${tlFwOpen[lab] ? '▴' : '▾'}</span></span><div class="tlv${p.windSet ? ' tladjt' : ''}">${tlWind(p)}</div></div>` : cell('WIND', tlWind(p))}</div>${tlFwOpen[lab] ? tlFw(p) : ''}</div>`;
   }
   const tlAdj = e => ((ofp.tlAdj || {})[e.id]) || 0;
@@ -2514,8 +2520,9 @@
   // nav with ADJ applied, each point keeping its original index (oi); points skipped by a DIRECT TO are left out
   function tlNav(e, adj){
     const d = tlDct(e);
-    const tk = ((ofp.tlTrk || {})[e.id]) || {}, wo = ((ofp.tlWo || {})[e.id]) || {};
+    const tk = ((ofp.tlTrk || {})[e.id]) || {}, wo = ((ofp.tlWo || {})[e.id]) || {}, ts = ((ofp.tlTas || {})[e.id]) || {};
     return e.data.nav.map((p, i) => { const q = p.slice(); q[1] += adj; q.oi = i; if (tk[i] != null){ q[3] = tk[i]; q.trkSet = true; }
+      if (ts[i] != null){ q[9] = ts[i]; q.tasSet = true; }
       const w = wo[q[0] + '|' + q[2]]; if (w){ q[5] = w[0]; q[6] = w[1]; q.windSet = true; } return q; }).filter(q => !d || !(q.oi > d.from && q.oi < d.to));
   }
   const FIRS = {WSJC:'Singapore',WMFC:'Kuala Lumpur',WBFC:'Kota Kinabalu',WIIF:'Jakarta',WAAF:'Ujung Pandang',VTBB:'Bangkok',VVHM:'Ho Chi Minh',VVHN:'Hanoi',VLVT:'Vientiane',VDPF:'Phnom Penh',VYYF:'Yangon',VGFR:'Dhaka',
@@ -2593,6 +2600,11 @@
       if (td){ const i = +td.dataset.i, k = +td.dataset.trkd; ofp.tlTrk = ofp.tlTrk || {}; const m = ofp.tlTrk[e.id] = ofp.tlTrk[e.id] || {};
         if (!k) delete m[i]; else { const base = m[i] != null ? m[i] : e.data.nav[i][3]; m[i] = ((base + k - 1) % 360 + 360) % 360 + 1; }
         store.set('ofp', ofp); tlTick(true); return; }
+      const sd = ev.target.closest('[data-tasd]');
+      if (sd){ const i = +sd.dataset.i, k = +sd.dataset.tasd; ofp.tlTas = ofp.tlTas || {}; const m = ofp.tlTas[e.id] = ofp.tlTas[e.id] || {};
+        if (!k) delete m[i]; else { const base = m[i] != null ? m[i] : e.data.nav[i][9]; m[i] = Math.max(100, base + k); if (m[i] === e.data.nav[i][9]) delete m[i]; }
+        store.set('ofp', ofp); tlTick(true); return; }
+      const ta = ev.target.closest('[data-tas]'); if (ta){ const i = +ta.dataset.tas; tlTasEdit = tlTasEdit === i ? null : i; tlTick(true); return; }
       const fd = ev.target.closest('[data-fwd]');
       if (fd && tlFwEdit){ const [pt, fl] = tlFwEdit.split('|'), base = ((e.data.fwind || {})[pt] || []).find(x => x[0] === +fl); if (!base) return;
         ofp.tlWo = ofp.tlWo || {}; const m = ofp.tlWo[e.id] = ofp.tlWo[e.id] || {}, cur = m[tlFwEdit] || [base[1], base[2]], k = fd.dataset.fwd;
