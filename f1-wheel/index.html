@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.12';
+const APP_V = 'v1.13';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.12';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.13';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -683,10 +683,13 @@ function press(id) {
     case 'SHIFT_DN': { const i = GEARS.indexOf(s.gear); if (i > 1) s.gear = GEARS[i - 1]; break; }
     case 'N':   s.gear = 'N'; break;
     case 'DRS': s.drs = !s.drs; break;
-    case 'PL':  s.pitLimiter = !s.pitLimiter; break;
+    case 'PL':  s.pitLimiter = !s.pitLimiter;
+                if (s.pitLimiter) s.overlay = { kind:'pit', phase:'title', until:performance.now() + 900 };
+                else if (s.overlay && s.overlay.kind === 'pit') s.overlay = null;
+                break;
     case 'OT':  s.overtake = !s.overtake; break;
-    case 'BB−': s.bb = Math.max(50, +(s.bb - .5).toFixed(1)); showBBal(); break;
-    case 'BB+': s.bb = Math.min(65, +(s.bb + .5).toFixed(1)); showBBal(); break;
+    case 'BB−': s.bb = Math.max(50, Math.round((s.bb - .1) * 10) / 10); showBBal(); break;
+    case 'BB+': s.bb = Math.min(65, Math.round((s.bb + .1) * 10) / 10); showBBal(); break;
     case '+1':  s.page = (s.page + 1) % Wheel.pages.length; break;
     case '+10': s.page = (s.page + Wheel.pages.length - 1) % Wheel.pages.length; break;
   }
@@ -748,7 +751,7 @@ setInterval(() => {
     dirty = true;
   }
   if (s.overlay && now > s.overlay.until) {
-    if (s.overlay.phase === 'title') s.overlay = { kind:'bbal', phase:'value', until:now + 1600 };
+    if (s.overlay.kind === 'bbal' && s.overlay.phase === 'title') s.overlay = { kind:'bbal', phase:'value', until:now + BBAL_SHOW };
     else s.overlay = null;
     dirty = true;
   }
@@ -756,10 +759,11 @@ setInterval(() => {
 }, 100);
 
 // BBAL change: full-screen "BBAL" briefly, then white screen with the value
+const BBAL_SHOW = 1100;   // ms the white value screen stays up
 function showBBal() {
   const s = Wheel.state, now = performance.now();
-  if (s.overlay && s.overlay.phase === 'value') s.overlay.until = now + 1600;      // keep showing, just update the number
-  else if (!s.overlay) s.overlay = { kind:'bbal', phase:'title', until:now + 450 };
+  if (s.overlay && s.overlay.kind === 'bbal' && s.overlay.phase === 'value') s.overlay.until = now + BBAL_SHOW;   // keep showing, just update the number
+  else if (!s.overlay || s.overlay.kind !== 'bbal') s.overlay = { kind:'bbal', phase:'title', until:now + 450 };
 }
 
 const tyreCol = t => t < 85 ? '#4aa3ff' : t < 105 ? '#2ee66b' : t < 115 ? '#ffd23a' : '#ff3b2f';
@@ -767,6 +771,12 @@ function renderScreen() {
   const s = Wheel.state;
   scr.replaceChildren();
 
+  const AMBER = '#ffb000';
+  if (s.overlay && s.overlay.kind === 'pit') {
+    el('path', { d:SCREEN, fill:AMBER }, scr);
+    txt(CX, 300, 'PIT LIMIT', 66, '#000', 'middle', 800);
+    return;
+  }
   if (s.overlay) {
     const white = s.overlay.phase === 'value';
     el('path', { d:SCREEN, fill:white ? '#fff' : '#000' }, scr);
@@ -775,19 +785,19 @@ function renderScreen() {
     return;
   }
 
-  // ERS bar (left): white = max harvestable, green = battery remaining
-  const BX = 492, BY0 = 168, BY1 = 420, BW = 18, BH = BY1 - BY0;
-  el('rect', { x:BX, y:BY0, width:BW, height:BH, fill:'#0d0d0d', stroke:'#fff', 'stroke-width':1.4 }, scr);
-  const hMax = BH * s.ers.max / 100, hSoc = BH * s.ers.soc / 100;
-  el('rect', { x:BX + 2, y:BY1 - hMax + 2, width:BW - 4, height:Math.max(0, hMax - 4), fill:'#f2f2f2' }, scr);
-  el('rect', { x:BX + 2, y:BY1 - hSoc + 2, width:BW - 4, height:Math.max(0, hSoc - 4), fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
-  txt(BX + BW / 2, BY0 - 9, 'ERS', 9.5, '#9a9a9a');
-  txt(BX + BW / 2, BY1 + 10, Math.round(s.ers.soc), 10, '#fff');
-
-  // closed table: [KPH | GEAR | LAP] over [TYRES | GEAR | MULTI], status row across the bottom
-  const X0 = 522, X1 = 626, X2 = 810, X3 = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
+  // closed table: [KPH | GEAR | LAP | ERS] over [TYRES | GEAR | MULTI | ERS], status row under the first three columns
+  const X0 = 486, X1 = 592, X2 = 772, X3 = 878, XE = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
+  const GX = (X1 + X2) / 2;
   const rule = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, stroke:'#fff', 'stroke-width':1.6 }, scr);
-  el('rect', { x:X0, y:Y0, width:X3 - X0, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
+  // ERS column: white = max harvestable, green = battery remaining
+  const BY0 = Y0 + 34, BY1 = Y3, BH = BY1 - BY0;
+  const hMax = BH * s.ers.max / 100, hSoc = BH * s.ers.soc / 100;
+  el('rect', { x:X3, y:BY1 - hMax, width:XE - X3, height:hMax, fill:'#f2f2f2' }, scr);
+  el('rect', { x:X3, y:BY1 - hSoc, width:XE - X3, height:hSoc, fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
+  txt((X3 + XE) / 2, Y0 + 10, 'ERS', 9.5, '#9a9a9a');
+  txt((X3 + XE) / 2, Y0 + 24, Math.round(s.ers.soc), 11, '#fff');
+  el('rect', { x:X0, y:Y0, width:XE - X0, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
+  rule(X3, Y0, X3, Y3); rule(X3, BY0, XE, BY0);
   rule(X1, Y0, X1, YB); rule(X2, Y0, X2, YB);
   rule(X0, YM, X1, YM); rule(X2, YM, X3, YM);
   rule(X0, YB, X3, YB);
@@ -807,11 +817,17 @@ function renderScreen() {
     el('rect', { x, y, width:tw, height:th, rx:4, fill:'none', stroke:tyreCol(t), 'stroke-width':2 }, scr);
     txt(x + tw / 2, y + th / 2 + 1, t, 19, tyreCol(t));
   });
-  txt(CX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
-  txt(CX, 282, s.gear, 140, s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
-  if (s.pitLimiter) txt(CX, 382, 'PIT LIMITER', 14, '#ececec').classList.add('blink');
-  else if (s.overtake) txt(CX, 382, 'OVERTAKE', 14, '#5dff8f').classList.add('blink');
-  txt(CX, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
+  if (s.pitLimiter) {
+    [[Y0 + 10, Y0 + 44], [YB - 44, YB - 10]].forEach(([t, b2]) => {
+      el('rect', { x:X1 + 12, y:t, width:X2 - X1 - 24, height:b2 - t, rx:3, fill:AMBER }, scr);
+      txt(GX, (t + b2) / 2 + 1, 'PIT LIM', 22, '#000', 'middle', 800);
+    });
+  } else {
+    txt(GX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
+    if (s.overtake) txt(GX, 382, 'OVERTAKE', 14, '#5dff8f').classList.add('blink');
+  }
+  txt(GX, 282, s.gear, 140, s.pitLimiter ? AMBER : s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
+  txt((X0 + X3) / 2, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
 }
 // DRS open = first two (green) shift lights on
 function renderLeds() { if (!sweeping) Wheel.setShiftLights(Wheel.state.drs ? 2 : 0); }
