@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.11';
+const APP_V = 'v1.12';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.11';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.12';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -464,7 +464,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
   { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[148.3, 265.5, 28] },
   { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(148.3), 265.5, -28] },
   { id:'BMIG',  x:385, y:318, bare:true, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[415, 318, -90], tag:true, tw:46 },
-  { id:'BBAL',  x:mx(385), y:318, bare:true, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(415), 318, 90], tag:true },
+  { id:'BBAL',  x:mx(385), y:318, bare:true, endless:true, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(415), 318, 90], tag:true },
   { id:'MID',   x:372, y:470, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[372, 534, 0], tag:true },
   { id:'EB',    x:mx(372), y:470, a:0, c:[42,124,70], ink:'#f1f1f1', v:9, lab:[mx(372), 534, 0], tag:true },
 ].forEach(r => {
@@ -514,11 +514,11 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
     }
     // numbers printed round the drum, foreshortened toward the edges
     for (let val = Math.floor(pos) - 3; val <= Math.ceil(pos) + 3; val++) {
-      if (val < 0 || val >= N) continue;
+      if (!r.endless && (val < 0 || val >= N)) continue;
       const ang = (val - pos) * STEP; if (Math.abs(ang) > 84) continue;
       const c = Math.cos(rad(ang)), y = r.y - R * Math.sin(rad(ang));
       const tr = `translate(${r.x} ${y}) scale(1 ${c.toFixed(3)})` + (r.a ? ' rotate(90)' : '');
-      el('text', { x:0, y:0, transform:tr, class:'num roll', 'font-size':15, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
+      el('text', { x:0, y:0, transform:tr, class:'num roll', 'font-size':15, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = r.endless ? ((val % 10) + 10) % 10 : val + 1;
     }
   };
   const animateTo = target => {
@@ -537,7 +537,17 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
     const p = toLocal(e, L);
     const a = rad(-r.a), dx = p.x - r.x, dy = p.y - r.y;
     const along = dx * Math.sin(a) + dy * Math.cos(a);
-    const nv = Math.max(0, Math.min(N - 1, Wheel.state.roll[r.id] + (along < 0 ? 1 : -1)));
+    const dir = along < 0 ? 1 : -1;
+    if (r.endless) {
+      // brake-balance encoder: every detent = 0.1
+      const st = Wheel.state, nb = Math.round((st.bb + dir * .1) * 10) / 10;
+      if (nb < 50 || nb > 65) return;
+      st.bb = nb; Wheel.state.roll[r.id] += dir; animateTo(Wheel.state.roll[r.id]);
+      Wheel.emit('roller', { id:r.id, value:nb });
+      showBBal(); log(`BBAL ${nb.toFixed(1)}`);
+      return;
+    }
+    const nv = Math.max(0, Math.min(N - 1, Wheel.state.roll[r.id] + dir));
     if (nv === Wheel.state.roll[r.id]) return;
     Wheel.state.roll[r.id] = nv; animateTo(nv);
     Wheel.emit('roller', { id:r.id, value:nv + 1 });
@@ -675,8 +685,8 @@ function press(id) {
     case 'DRS': s.drs = !s.drs; break;
     case 'PL':  s.pitLimiter = !s.pitLimiter; break;
     case 'OT':  s.overtake = !s.overtake; break;
-    case 'BB−': s.bb = Math.max(50, +(s.bb - .5).toFixed(1)); break;
-    case 'BB+': s.bb = Math.min(65, +(s.bb + .5).toFixed(1)); break;
+    case 'BB−': s.bb = Math.max(50, +(s.bb - .5).toFixed(1)); showBBal(); break;
+    case 'BB+': s.bb = Math.min(65, +(s.bb + .5).toFixed(1)); showBBal(); break;
     case '+1':  s.page = (s.page + 1) % Wheel.pages.length; break;
     case '+10': s.page = (s.page + Wheel.pages.length - 1) % Wheel.pages.length; break;
   }
@@ -712,12 +722,72 @@ const txt = (x, y, s, size, fill = '#fff', anchor = 'middle', weight = 700) => {
   const t = el('text', { x, y, 'font-size':size, fill, 'text-anchor':anchor, 'font-weight':weight, 'dominant-baseline':'central' }, scr);
   t.textContent = s; return t;
 };
+/* ---- live sim values ---- */
+Object.assign(Wheel.state, {
+  ers:   { max:100, soc:82 },                 // white = harvestable max, green = state of charge (%)
+  tyres: { FL:96, FR:99, RL:92, RR:94 },     // °C
+  overlay: null,                              // { kind:'bbal', phase:'title'|'value', until }
+});
+const ERS_DRAIN_SOC = 6, ERS_DRAIN_MAX = 3, ERS_REGEN = 1.2;   // % per second
+let lastTick = performance.now(), tyreClock = 0;
+setInterval(() => {
+  const s = Wheel.state, now = performance.now(), dt = (now - lastTick) / 1000; lastTick = now;
+  let dirty = false;
+  if (s.overtake) {
+    s.ers.max = Math.max(0, s.ers.max - ERS_DRAIN_MAX * dt);
+    s.ers.soc = Math.max(0, Math.min(s.ers.max, s.ers.soc - ERS_DRAIN_SOC * dt));
+    if (s.ers.soc <= 0) { s.overtake = false; s.lastEvent = 'ERS EMPTY'; }
+    dirty = true;
+  } else if (s.ers.soc < s.ers.max) {
+    s.ers.soc = Math.min(s.ers.max, s.ers.soc + ERS_REGEN * dt); dirty = true;
+  }
+  tyreClock += dt;
+  if (tyreClock > 1.2) {
+    tyreClock = 0;
+    for (const k in s.tyres) s.tyres[k] = Math.max(70, Math.min(125, s.tyres[k] + Math.round(Math.random() * 2 - 1)));
+    dirty = true;
+  }
+  if (s.overlay && now > s.overlay.until) {
+    if (s.overlay.phase === 'title') s.overlay = { kind:'bbal', phase:'value', until:now + 1600 };
+    else s.overlay = null;
+    dirty = true;
+  }
+  if (dirty) renderScreen();
+}, 100);
+
+// BBAL change: full-screen "BBAL" briefly, then white screen with the value
+function showBBal() {
+  const s = Wheel.state, now = performance.now();
+  if (s.overlay && s.overlay.phase === 'value') s.overlay.until = now + 1600;      // keep showing, just update the number
+  else if (!s.overlay) s.overlay = { kind:'bbal', phase:'title', until:now + 450 };
+}
+
+const tyreCol = t => t < 85 ? '#4aa3ff' : t < 105 ? '#2ee66b' : t < 115 ? '#ffd23a' : '#ff3b2f';
 function renderScreen() {
   const s = Wheel.state;
   scr.replaceChildren();
-  // grid: [KPH | GEAR | LAP] over [BB | GEAR | MULTI], status row across the bottom
-  const X0 = 486, X1 = 604, X2 = 796, X3 = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
-  const rule = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, stroke:'#fff', 'stroke-width':1.6, 'stroke-opacity':.9 }, scr);
+
+  if (s.overlay) {
+    const white = s.overlay.phase === 'value';
+    el('path', { d:SCREEN, fill:white ? '#fff' : '#000' }, scr);
+    if (white) txt(CX, 300, s.bb.toFixed(1), 150, '#000', 'middle', 800);
+    else txt(CX, 300, 'BBAL', 130, '#fff', 'middle', 800);
+    return;
+  }
+
+  // ERS bar (left): white = max harvestable, green = battery remaining
+  const BX = 492, BY0 = 168, BY1 = 420, BW = 18, BH = BY1 - BY0;
+  el('rect', { x:BX, y:BY0, width:BW, height:BH, fill:'#0d0d0d', stroke:'#fff', 'stroke-width':1.4 }, scr);
+  const hMax = BH * s.ers.max / 100, hSoc = BH * s.ers.soc / 100;
+  el('rect', { x:BX + 2, y:BY1 - hMax + 2, width:BW - 4, height:Math.max(0, hMax - 4), fill:'#f2f2f2' }, scr);
+  el('rect', { x:BX + 2, y:BY1 - hSoc + 2, width:BW - 4, height:Math.max(0, hSoc - 4), fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
+  txt(BX + BW / 2, BY0 - 9, 'ERS', 9.5, '#9a9a9a');
+  txt(BX + BW / 2, BY1 + 10, Math.round(s.ers.soc), 10, '#fff');
+
+  // closed table: [KPH | GEAR | LAP] over [TYRES | GEAR | MULTI], status row across the bottom
+  const X0 = 522, X1 = 626, X2 = 810, X3 = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
+  const rule = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, stroke:'#fff', 'stroke-width':1.6 }, scr);
+  el('rect', { x:X0, y:Y0, width:X3 - X0, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
   rule(X1, Y0, X1, YB); rule(X2, Y0, X2, YB);
   rule(X0, YM, X1, YM); rule(X2, YM, X3, YM);
   rule(X0, YB, X3, YB);
@@ -725,14 +795,22 @@ function renderScreen() {
     txt(cx, top + 20, label, 12, '#9a9a9a');
     txt(cx, top + 70, value, size, color);
   };
-  cell((X0 + X1) / 2, Y0, 'KPH', String(s.speed), 34);
-  cell((X2 + X3) / 2, Y0, 'LAP', '--', 34);
-  cell((X0 + X1) / 2, YM, 'BB', s.bb.toFixed(1), 30, '#5ad1ff');
-  cell((X2 + X3) / 2, YM, 'MULTI', MULTI_FUNCS[s.rot.MULTI], 30, '#ff5a78');
+  const cl = (X0 + X1) / 2, cr = (X2 + X3) / 2;
+  cell(cl, Y0, 'KPH', String(s.speed), 34);
+  cell(cr, Y0, 'LAP', '--', 34);
+  cell(cr, YM, 'MULTI', MULTI_FUNCS[s.rot.MULTI], 30, '#ff5a78');
+  // tyre temps: 2×2 in car layout
+  txt(cl, YM + 18, 'TYRES °C', 12, '#9a9a9a');
+  const tw = 44, th = 38, tx0 = cl - tw - 3, ty0 = YM + 34;
+  [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach(([k, i, j]) => {
+    const x = tx0 + i * (tw + 6), y = ty0 + j * (th + 6), t = s.tyres[k];
+    el('rect', { x, y, width:tw, height:th, rx:4, fill:'none', stroke:tyreCol(t), 'stroke-width':2 }, scr);
+    txt(x + tw / 2, y + th / 2 + 1, t, 19, tyreCol(t));
+  });
   txt(CX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
   txt(CX, 282, s.gear, 140, s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
   if (s.pitLimiter) txt(CX, 382, 'PIT LIMITER', 14, '#ececec').classList.add('blink');
-  else if (s.overtake) txt(CX, 382, 'OVERTAKE', 14, '#ff5a50');
+  else if (s.overtake) txt(CX, 382, 'OVERTAKE', 14, '#5dff8f').classList.add('blink');
   txt(CX, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
 }
 // DRS open = first two (green) shift lights on
