@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.15';
+const APP_V = 'v1.16';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.15';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.16';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -701,6 +701,7 @@ function press(id) {
   }
   Wheel.emit('press', id);
   if (id === 'CLUTCH_R') { updateApp(); return; }
+  if (id === 'CLUTCH_L') s.clutchL = true;
   log(id);
 }
 
@@ -743,7 +744,28 @@ const REV = 12000, VMAX = 330;
 const GEAR_VMAX = { 1:100, 2:135, 3:165, 4:195, 5:225, 6:255, 7:290, 8:335 };
 const GEAR_ACC  = { 1:34, 2:29, 3:25, 4:21, 5:17, 6:13, 7:10, 8:8 };   // kph per second at good revs
 const sim = { phase:'accel', t:0, braking:false };
+// STRAT 10: race-start practice
+const race = { phase:'idle', t:0, lights:0, t5:0, reaction:null, best:null, jump:false };
+const raceMode = () => Wheel.state.rot.STRAT === 9;
+const PIT_KPH = 80;
+Wheel.state.clutchL = false;
+Wheel.on('release', id => {
+  if (id !== 'CLUTCH_L') return;
+  const s = Wheel.state; s.clutchL = false;
+  if (!raceMode() || race.phase !== 'arming') return;
+  if (race.lights < 5) {                                   // let go before the 5th light
+    race.phase = 'idle'; race.lights = 0; race.jump = true; race.reaction = null;
+    s.lastEvent = 'JUMP START';
+  } else {
+    race.reaction = (performance.now() - race.t5) / 1000; race.jump = false;
+    if (race.best === null || race.reaction < race.best) race.best = race.reaction;
+    race.phase = 'launch'; race.t = 0; race.lights = 0;
+    s.lastEvent = `REACTION ${race.reaction.toFixed(3)} s`;
+  }
+  renderScreen(); renderLeds();
+});
 const simActive = () => Wheel.state.rot.STRAT === 6 && /^[1-8]$/.test(Wheel.state.gear);   // STRAT 7 + in gear
+const pickGear = v => { for (let g = 1; g <= 8; g++) if (v <= GEAR_VMAX[g] * .93) return g; return 8; };
 
 let lastTick = performance.now(), tyreClock = 0;
 setInterval(() => {
@@ -753,7 +775,41 @@ setInterval(() => {
   /* -- STRAT 7 driving cycle: accelerate (driver shifts) → hold VMAX 10 s → brake to 60 → hold 5 s → repeat -- */
   sim.braking = false;
   let deploying = false;
-  if (simActive()) {
+  const prevSpeed = s.speed;
+  if (raceMode()) {
+    /* -- STRAT 10 race start: hold left clutch → revs hunt 11–12k, 5 reds light 1 s apart → release on the 5th → auto-shift launch to VMAX → brake to 60 -- */
+    if (race.phase === 'idle') {
+      s.speed = Math.max(0, s.speed - 60 * dt); s.rpm = s.speed > 0 ? s.rpm : 0;
+      if (s.clutchL && s.speed === 0) {
+        if (!/^[1-8]$/.test(s.gear) || s.gear !== '1') s.gear = '1';
+        race.phase = 'arming'; race.t = 0; race.lights = 0; race.jump = false; s.lastEvent = 'LIGHTS…';
+      }
+    } else if (race.phase === 'arming') {
+      race.t += dt;
+      // launch-control rev hunt: a slow surge plus a little fast jitter, held between 11 000 and 12 000
+      s.rpm = Math.max(11000, Math.min(12000, 11500 + 330 * Math.sin(race.t * 7.3) + 140 * Math.sin(race.t * 23.1) + (Math.random() - .5) * 160));
+      const lit = Math.min(5, Math.floor(race.t / 1.0));
+      if (lit !== race.lights) { race.lights = lit; if (lit === 5) race.t5 = performance.now(); }
+    } else if (race.phase === 'launch') {
+      race.t += dt;
+      let g = +s.gear || 1;
+      if (s.speed / GEAR_VMAX[g] * REV > 11700 && g < 8) { g++; s.gear = String(g); }       // auto upshift
+      const drag = 1 - .55 * Math.pow(s.speed / (VMAX + 15), 3);
+      s.speed = Math.min(GEAR_VMAX[g], VMAX, s.speed + GEAR_ACC[g] * drag * (s.overtake ? 1.3 : 1) * dt);
+      s.rpm = Math.max(race.t < 1.2 ? 9500 : 0, s.speed / GEAR_VMAX[g] * REV);           // clutch slip off the line
+      deploying = true;
+      if (s.speed >= VMAX - .5) { race.phase = 'brake'; s.lastEvent = 'BRAKE'; }
+    } else if (race.phase === 'brake') {
+      s.speed = Math.max(60, s.speed - 420 * dt); sim.braking = true;
+      s.gear = String(pickGear(s.speed));
+      s.rpm = s.speed / GEAR_VMAX[+s.gear] * REV;
+      if (s.speed <= 60) { race.phase = 'roll'; race.t = 0; }
+    } else if (race.phase === 'roll') {
+      race.t += dt; s.speed = 60; s.gear = String(pickGear(60)); s.rpm = 60 / GEAR_VMAX[+s.gear] * REV;
+      if (race.t > 2) { race.phase = 'idle'; s.gear = 'N'; s.lastEvent = 'HOLD LEFT CLUTCH TO START'; }
+    }
+    dirty = true;
+  } else if (simActive()) {
     const g = +s.gear, gv = GEAR_VMAX[g];
     const rpm = s.speed / gv * REV;
     if (sim.phase === 'accel') {
@@ -778,6 +834,10 @@ setInterval(() => {
     if (s.speed > 0) { s.speed = Math.max(0, s.speed - 30 * dt); dirty = true; }
     sim.phase = 'accel'; sim.t = 0; s.rpm = 0;
   }
+  if (!raceMode() && race.phase !== 'idle') { race.phase = 'idle'; race.lights = 0; }
+  /* -- pit limiter: 80 kph cap (and the revs that go with it) -- */
+  if (s.pitLimiter && s.speed > PIT_KPH) s.speed = Math.max(PIT_KPH, Math.min(s.speed, prevSpeed - 90 * dt));
+  if (s.pitLimiter && /^[1-8]$/.test(s.gear)) s.rpm = Math.min(s.rpm, PIT_KPH / GEAR_VMAX[+s.gear] * REV);
 
   /* -- brakes heat under braking, cool with airflow -- */
   const fb = s.bb / 56;                                                 // more front bias = hotter fronts
@@ -875,7 +935,13 @@ function renderScreen() {
   };
   const cl = (X0 + X1) / 2, cr = (X2 + X3) / 2;
   cell(cl, Y0, 'KPH', String(Math.round(s.speed)), 34);
-  // upper-right cell intentionally empty for now
+  // upper-right: reaction time in race-start mode
+  if (raceMode()) {
+    txt(cr, Y0 + 20, 'REACTION', 12, '#9a9a9a');
+    if (race.jump) txt(cr, Y0 + 66, 'JUMP', 30, '#ff3b2f', 'middle', 800);
+    else txt(cr, Y0 + 66, race.reaction === null ? '-.---' : race.reaction.toFixed(3), 30, '#fff', 'middle', 800);
+    txt(cr, Y0 + 100, race.best === null ? 'BEST -.---' : `BEST ${race.best.toFixed(3)}`, 11.5, '#2ee66b');
+  }
   const quad = (cx, top, label, vals, colFn, size) => {
     txt(cx, top + 18, label, 12, '#9a9a9a');
     const w = 43, h = 38;
@@ -904,6 +970,10 @@ function renderScreen() {
 // DRS open = first two (green) shift lights on
 function renderLeds() {
   if (sweeping) return;
+  if (raceMode() && race.phase === 'arming') {             // the five red LEDs become the start lights
+    leds.forEach((l, i) => lightLed(l, i >= 5 && i < 5 + race.lights, false));
+    return;
+  }
   const s = Wheel.state, f = s.rpm / REV;
   let n = f < .55 ? 0 : Math.min(15, Math.ceil((f - .55) / .42 * 15));
   const limiter = f >= .97;
