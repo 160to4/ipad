@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.14';
+const APP_V = 'v1.15';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.14';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.15';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -852,21 +852,20 @@ function renderScreen() {
   }
   const flashOn = performance.now() % 500 < 280;
 
-  // closed table: [KPH | GEAR | LAP | ERS] over [TYRES | GEAR | MULTI | ERS], status row under the first three columns
-  const X0 = 486, X1 = 592, X2 = 772, X3 = 878, XE = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
+  // closed table: [ERS max | KPH | GEAR | (empty) | ERS soc] over [ERS max | TYRES | GEAR | BRAKES | ERS soc]
+  const XL = 486, X0 = 508, X1 = 604, X2 = 788, X3 = 892, XE = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
   const GX = (X1 + X2) / 2;
   const rule = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, stroke:'#fff', 'stroke-width':1.6 }, scr);
-  // ERS column: white = max harvestable, green = battery remaining
-  const BY0 = Y0 + 34, BY1 = Y3, BH = BY1 - BY0;
+  // ERS: white (left) = max harvestable, green (right) = battery remaining
+  const BY0 = Y0 + 24, BY1 = Y3, BH = BY1 - BY0;
   const hMax = BH * s.ers.max / 100, hSoc = BH * s.ers.soc / 100;
-  const bw = (XE - X3 - 6) / 2;
-  el('rect', { x:X3 + 2, y:BY1 - hMax, width:bw, height:hMax, fill:'#f2f2f2' }, scr);
-  el('rect', { x:X3 + 4 + bw, y:BY1 - hSoc, width:bw, height:hSoc, fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
-  el('line', { x1:X3 + 3 + bw, y1:BY0, x2:X3 + 3 + bw, y2:BY1, stroke:'#fff', 'stroke-width':1 }, scr);
-  txt((X3 + XE) / 2, Y0 + 10, 'ERS', 9.5, '#9a9a9a');
-  txt((X3 + XE) / 2, Y0 + 24, Math.round(s.ers.soc), 11, '#fff');
-  el('rect', { x:X0, y:Y0, width:XE - X0, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
-  rule(X3, Y0, X3, Y3); rule(X3, BY0, XE, BY0);
+  el('rect', { x:XL, y:BY1 - hMax, width:X0 - XL, height:hMax, fill:'#f2f2f2' }, scr);
+  el('rect', { x:X3, y:BY1 - hSoc, width:XE - X3, height:hSoc, fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
+  txt((XL + X0) / 2, Y0 + 12, Math.round(s.ers.max), 10.5, '#fff');
+  txt((X3 + XE) / 2, Y0 + 12, Math.round(s.ers.soc), 10.5, '#2ee66b');
+  el('rect', { x:XL, y:Y0, width:XE - XL, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
+  rule(X0, Y0, X0, Y3); rule(X3, Y0, X3, Y3);
+  rule(XL, BY0, X0, BY0); rule(X3, BY0, XE, BY0);
   rule(X1, Y0, X1, YB); rule(X2, Y0, X2, YB);
   rule(X0, YM, X1, YM); rule(X2, YM, X3, YM);
   rule(X0, YB, X3, YB);
@@ -876,22 +875,19 @@ function renderScreen() {
   };
   const cl = (X0 + X1) / 2, cr = (X2 + X3) / 2;
   cell(cl, Y0, 'KPH', String(Math.round(s.speed)), 34);
+  // upper-right cell intentionally empty for now
+  const quad = (cx, top, label, vals, colFn, size) => {
+    txt(cx, top + 18, label, 12, '#9a9a9a');
+    const w = 43, h = 38;
+    [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach(([k, i, j]) => {
+      const x = cx - w - 3 + i * (w + 6), y = top + 34 + j * (h + 6), t = Math.round(vals[k]);
+      el('rect', { x, y, width:w, height:h, rx:4, fill:'none', stroke:colFn(t), 'stroke-width':2 }, scr);
+      txt(x + w / 2, y + h / 2 + 1, t, size, colFn(t));
+    });
+  };
   const brakeCol = t => t < 300 ? '#4aa3ff' : t < 700 ? '#2ee66b' : t < 900 ? '#ffb000' : '#ff3b2f';
-  txt(cr, Y0 + 18, 'BRAKES °C', 12, '#9a9a9a');
-  [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach(([k, i, j]) => {
-    const w = 46, h = 38, x = cr - w - 3 + i * (w + 6), y = Y0 + 34 + j * (h + 6), t = Math.round(s.brakes[k]);
-    el('rect', { x, y, width:w, height:h, rx:4, fill:'none', stroke:brakeCol(t), 'stroke-width':2 }, scr);
-    txt(x + w / 2, y + h / 2 + 1, t, 17, brakeCol(t));
-  });
-  cell(cr, YM, 'MULTI', MULTI_FUNCS[s.rot.MULTI], 30, '#ff5a78');
-  // tyre temps: 2×2 in car layout
-  txt(cl, YM + 18, 'TYRES °C', 12, '#9a9a9a');
-  const tw = 44, th = 38, tx0 = cl - tw - 3, ty0 = YM + 34;
-  [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach(([k, i, j]) => {
-    const x = tx0 + i * (tw + 6), y = ty0 + j * (th + 6), t = s.tyres[k];
-    el('rect', { x, y, width:tw, height:th, rx:4, fill:'none', stroke:tyreCol(t), 'stroke-width':2 }, scr);
-    txt(x + tw / 2, y + th / 2 + 1, t, 19, tyreCol(t));
-  });
+  quad(cl, YM, 'TYRES °C', s.tyres, tyreCol, 19);
+  quad(cr, YM, 'BRAKES °C', s.brakes, brakeCol, 16);
   if (s.pitLimiter) {
     if (flashOn) [[Y0 + 10, Y0 + 44], [YB - 44, YB - 10]].forEach(([t, b2]) => {
       el('rect', { x:X1 + 12, y:t, width:X2 - X1 - 24, height:b2 - t, rx:3, fill:AMBER }, scr);
