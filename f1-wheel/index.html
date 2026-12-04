@@ -104,6 +104,53 @@
       <feGaussianBlur stdDeviation="2.5" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <!-- roller drum lighting -->
+    <linearGradient id="cyl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".9"/><stop offset=".12" stop-color="#000" stop-opacity=".45"/>
+      <stop offset=".28" stop-color="#fff" stop-opacity=".22"/><stop offset=".36" stop-color="#fff" stop-opacity=".45"/>
+      <stop offset=".44" stop-color="#fff" stop-opacity=".1"/><stop offset=".7" stop-color="#000" stop-opacity=".12"/>
+      <stop offset=".9" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".9"/>
+    </linearGradient>
+    <linearGradient id="cylEnds" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".22" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </linearGradient>
+    <!-- rotary knob lighting -->
+    <radialGradient id="knobLight" cx=".34" cy=".28" r=".85">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="capGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="bezelRing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#55585e"/><stop offset=".35" stop-color="#202124"/><stop offset="1" stop-color="#030303"/>
+    </linearGradient>
+    <linearGradient id="ringShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".45" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".06"/>
+    </linearGradient>
+    <filter id="blur4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <!-- rubber grips -->
+    <linearGradient id="gripShade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset=".2" stop-color="#fff" stop-opacity=".03"/>
+      <stop offset=".42" stop-color="#fff" stop-opacity=".06"/><stop offset=".72" stop-color="#000" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="gripTopBot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".04"/><stop offset=".15" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".88" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </linearGradient>
+    <filter id="rubber" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .09 0 0 0 -.035" result="speck"/>
+      <feComposite in="speck" in2="SourceAlpha" operator="in" result="tex"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="tex"/></feMerge>
+    </filter>
   </defs>
 
   <g id="paddles"></g>
@@ -122,7 +169,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.05';
+const APP_V = 'v1.06';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -163,10 +210,10 @@ function bindPress(g, onDown) {
 ['gesturestart','gesturechange','dblclick','contextmenu'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 
 /* ================= Body silhouette: left half, mirrored ================= */
-const START = [CX, 86];
+const START = [CX, 62];
 const HALF = [
-  ['L', 330,86],                       // flat top
-  ['C', 200,86, 96,112, 74,215],       // corner rounds down and in
+  ['L', 330,62],                       // flat top
+  ['C', 196,62, 90,98, 74,215],       // corner rounds down and in
   ['C', 88,300, 98,400, 112,470],      // (under grip)
   ['C', 125,495, 170,505, 215,500],    // emerges at grip inner edge
   ['C', 280,494, 332,520, 362,560],    // lower flank
@@ -203,10 +250,14 @@ el('path', { d:'M450 492 C520 478 880 478 950 492 C990 502 985 560 960 600 C930 
              fill:'url(#podSheen)', opacity:.7 }, BL);
 
 /* ================= Grips (rubber) ================= */
-const GRIP = 'M70 300 C68 255 98 222 140 218 C182 214 214 230 226 262 C234 288 226 312 216 330 L212 470 C210 550 202 620 192 665 C184 700 162 716 135 716 C100 716 74 696 68 656 L56 500 C52 420 64 350 70 300 Z';
-el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#26272a', 'stroke-width':1.5 }, $('grips'));
-el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#26272a', 'stroke-width':1.5, transform:MIRROR }, $('grips'));
-
+const GRIP = 'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C220 560 214 630 196 676 C182 712 152 728 124 720 C92 710 72 682 66 642 C56 582 46 520 48 460 C50 400 66 350 78 300 Z';
+['', MIRROR].forEach(t => {
+  const gg = el('g', { transform:t }, $('grips'));
+  el('path', { d:GRIP, fill:'#0b0b0c', filter:'url(#rubber)' }, gg);
+  el('path', { d:GRIP, fill:'url(#gripShade)' }, gg);
+  el('path', { d:GRIP, fill:'url(#gripTopBot)' }, gg);
+  el('path', { d:GRIP, fill:'none', stroke:'#2a2b2e', 'stroke-width':1.2 }, gg);
+});
 
 /* ================= Carbon pods behind top button clusters ================= */
 const D = $('decor');
@@ -217,11 +268,11 @@ const D = $('decor');
   el('path', { d:pod, fill:'none', stroke:'url(#podSheen)', 'stroke-width':68, 'stroke-linecap':'round', transform:t }, D);
   [[362,150],[384,172],[350,216]].forEach(([x,y]) => el('circle', { cx:x, cy:y, r:4.5, fill:'#000', stroke:'#2a2a2a', transform:t }, D));
 });
-[[432,98],[968,98]].forEach(([x,y]) => {
+[[432,84],[968,84]].forEach(([x,y]) => {
   el('circle', { cx:x, cy:y, r:6.5, fill:'#6b6e73', stroke:'#1a1a1a', 'stroke-width':2 }, D);
   el('path', { d:`M${x-3.5} ${y} h7 M${x} ${y-3.5} v7`, stroke:'#2a2a2a', 'stroke-width':1.6 }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.05';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.06';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -247,16 +298,29 @@ el('path', { d:BEZEL, fill:'#000', filter:'url(#soft)' }, DSP);
 el('path', { d:BEZEL, fill:'url(#carbon2)', stroke:'#000', 'stroke-width':2 }, DSP);
 el('path', { d:BEZEL, fill:'url(#podSheen)' }, DSP);
 el('path', { d:SCREEN, fill:'#000', stroke:'#000', 'stroke-width':3 }, DSP);
-const SL = el('g', { class:'ctl', id:'shiftlights' }, DSP);
-el('rect', { x:540, y:140, width:320, height:30, fill:'transparent' }, SL);
 const scr = el('g', { class:'scr' }, DSP);
 el('path', { d:SCREEN, fill:'url(#screenGlass)', 'pointer-events':'none' }, DSP);
 
-/* ================= Shift + side lights ================= */
+/* ================= Shift + side lights (outside the display) ================= */
+const STRIP = 'M506 104 Q700 82 894 104';
+const SL = el('g', { class:'ctl', id:'shiftlights' }, DSP);
+el('path', { d:STRIP, fill:'none', stroke:'#000', 'stroke-width':22, 'stroke-linecap':'round', filter:'url(#soft)' }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'#0a0a0b', 'stroke-width':18, 'stroke-linecap':'round' }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'transparent', 'stroke-width':34, 'stroke-linecap':'round' }, SL);
 const LED_COLORS = [...Array(5).fill('#2ee66b'), ...Array(5).fill('#ff3b2f'), ...Array(5).fill('#4a6bff')];
-const leds = LED_COLORS.map((c, i) => el('circle', { cx:560 + i * 20, cy:156, r:6.5, fill:'#161616', 'data-color':c }, SL));
+const qb = (t, a, c, b) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * b;
+const leds = LED_COLORS.map((c, i) => {
+  const t = i / 14;
+  return el('circle', { cx:qb(t, 506, 700, 894), cy:qb(t, 104, 82, 104), r:6, fill:'#161616', stroke:'#000', 'stroke-width':1, 'data-color':c }, SL);
+});
 const sideLeds = [];
-[468, 932].forEach(x => [205, 232, 259].forEach(y => sideLeds.push(el('circle', { cx:x, cy:y, r:4.8, fill:'#161616', 'data-color':'#f4f4f4' }, DSP))));
+[['M447 140 L443 196', [[447,140],[445,168],[443,196]]]].forEach(([d, pts]) => {
+  ['', MIRROR].forEach(t => {
+    el('path', { d, fill:'none', stroke:'#000', 'stroke-width':20, 'stroke-linecap':'round', transform:t, filter:'url(#soft)' }, DSP);
+    el('path', { d, fill:'none', stroke:'#0a0a0b', 'stroke-width':16, 'stroke-linecap':'round', transform:t }, DSP);
+  });
+  pts.forEach(([x, y]) => [x, mx(x)].forEach(px => sideLeds.push(el('circle', { cx:px, cy:y, r:5, fill:'#161616', stroke:'#000', 'data-color':'#f4f4f4' }, DSP))));
+});
 function lightLed(l, on, flash) {
   l.setAttribute('fill', on ? l.dataset.color : '#161616');
   on ? l.setAttribute('filter', 'url(#glow)') : l.removeAttribute('filter');
@@ -307,57 +371,89 @@ const BTN_R = [
   bindPress(g, () => press(b.id));
 });
 
-/* ================= Thumb rollers ================= */
+/* ================= Thumb rollers: knurled anodised drums in carbon slots ================= */
+const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 [
-  { id:'ENTRY', x:165, y:234, a:-62, c:'#d8262e', ink:'#fff', v:5, lab:[168, 278, -18] },
-  { id:'HISPD', x:mx(165), y:234, a:62, c:'#1f6fe0', ink:'#fff', v:9, lab:[mx(168), 278, 18] },
-  { id:'MGU',   x:368, y:318, a:0, c:'#d9a21b', ink:'#1a1200', v:2, lab:[368, 372, 0], tag:true },
-  { id:'BBAL',  x:mx(368), y:318, a:0, c:'#d9a21b', ink:'#1a1200', v:2, lab:[mx(368), 372, 0], tag:true },
-  { id:'MID',   x:368, y:455, a:0, c:'#c3c7cd', ink:'#111', v:5, lab:[368, 509, 0], tag:true },
-  { id:'EB',    x:mx(368), y:455, a:0, c:'#2fa84f', ink:'#fff', v:9, lab:[mx(368), 509, 0], tag:true },
+  { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[170, 282, -18] },
+  { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(170), 282, 18] },
+  { id:'MGU',   x:368, y:318, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[368, 376, 0], tag:true },
+  { id:'BBAL',  x:mx(368), y:318, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(368), 376, 0], tag:true },
+  { id:'MID',   x:368, y:455, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[368, 513, 0], tag:true },
+  { id:'EB',    x:mx(368), y:455, a:0, c:[42,124,70], ink:'#f1f1f1', v:9, lab:[mx(368), 513, 0], tag:true },
 ].forEach(r => {
-  const N = 12, w = 30, h = 70;
+  const N = 12, w = 28, h = 74, R = h / 2, STEP = 27, KB = 6;     // KB = knurled band width
   const g = el('g', { class:'ctl roller', 'data-id':r.id }, $('rollers'));
   const L = el('g', { transform:`rotate(${r.a} ${r.x} ${r.y})` }, g);
-  el('rect', { x:r.x - w/2 - 7, y:r.y - h/2 - 7, width:w + 14, height:h + 14, rx:15, fill:'url(#carbon2)', stroke:'#000', 'stroke-width':1.5, filter:'url(#soft)' }, L);
-  el('rect', { x:r.x - w/2 - 7, y:r.y - h/2 - 7, width:w + 14, height:h + 14, rx:15, fill:'url(#podSheen)' }, L);
+  const x0 = r.x - w / 2, y0 = r.y - h / 2;
+  // carbon housing + dark slot
+  el('rect', { x:x0 - 9, y:y0 - 9, width:w + 18, height:h + 18, rx:16, fill:'url(#carbon2)', stroke:'#000', 'stroke-width':1.5, filter:'url(#soft)' }, L);
+  el('rect', { x:x0 - 9, y:y0 - 9, width:w + 18, height:h + 18, rx:16, fill:'url(#podSheen)' }, L);
+  el('rect', { x:x0 - 3, y:y0 - 3, width:w + 6, height:h + 6, rx:5, fill:'#000' }, L);
   const drum = el('g', { class:'drum' }, L);
-  el('rect', { x:r.x - w/2, y:r.y - h/2, width:w, height:h, rx:7, fill:r.c }, drum);
-  for (let i = 1; i < 14; i++) el('rect', { x:r.x - w/2 + 1, y:r.y - h/2 + i * h / 14, width:w - 2, height:1.2, fill:'#000', opacity:.18 }, drum);
-  el('rect', { x:r.x - w/2, y:r.y - h/2, width:w, height:h, rx:7, fill:'url(#drum)' }, drum);
-  const nums = [-1, 0, 1].map(k => {
-    const t = el('text', { x:r.x, y:r.y + k * 21, class:'num', fill:r.ink, 'fill-opacity': k ? .55 : 1, 'font-size': k ? 10 : 14 }, drum);
-    if (r.a) t.setAttribute('transform', `rotate(90 ${r.x} ${r.y + k * 21})`);
-    return t;
-  });
+  el('rect', { x:x0, y:y0, width:w, height:h, fill:rgb(r.c) }, drum);
+  el('rect', { x:x0, y:y0, width:KB, height:h, fill:rgb(r.c, .7) }, drum);
+  el('rect', { x:x0 + w - KB, y:y0, width:KB, height:h, fill:rgb(r.c, .7) }, drum);
+  const knurl = el('g', {}, drum), ink = el('g', {}, drum);
+  el('rect', { x:x0, y:y0, width:w, height:h, fill:'url(#cyl)' }, drum);
+  el('rect', { x:x0, y:y0, width:w, height:h, fill:'url(#cylEnds)' }, drum);
+  // slot lip casting a shadow onto the drum
+  el('rect', { x:x0 - 2, y:y0 - 2, width:w + 4, height:h + 4, rx:4, fill:'none', stroke:'#000', 'stroke-width':3.5, opacity:.85 }, L);
   const [lx, ly, la] = r.lab;
   if (r.tag) el('rect', { x:lx - 20, y:ly - 8, width:40, height:16, rx:8, fill:'#0b0b0c', stroke:'#2a2a2a' }, g);
   el('text', { x:lx, y:ly, class:'print', 'font-size':9.5, transform:`rotate(${la} ${lx} ${ly})` }, g).textContent = r.id;
 
-  Wheel.state.roll[r.id] = r.v;
-  const render = () => {
-    const v = Wheel.state.roll[r.id];
-    [-1, 0, 1].forEach((k, i) => { const val = v - k; nums[i].textContent = val >= 0 && val < N ? val + 1 : ''; });
+  let pos = r.v, anim = 0;
+  const draw = () => {
+    knurl.replaceChildren(); ink.replaceChildren();
+    // knurl teeth on both end bands, projected onto the cylinder
+    const off = ((pos * STEP) % 7 + 7) % 7;
+    for (let ang = -90 + off; ang < 90; ang += 7) {
+      const c = Math.cos(rad(ang)); if (c < .08) continue;
+      const y = r.y - R * Math.sin(rad(ang)), th = Math.max(.6, 2.6 * c);
+      [x0, x0 + w - KB].forEach(x => {
+        el('rect', { x, y:y - th / 2, width:KB, height:th, fill:'#000', opacity:.55 }, knurl);
+        el('rect', { x, y:y - th / 2 - .8, width:KB, height:.8 * c, fill:'#fff', opacity:.25 * c }, knurl);
+      });
+    }
+    // numbers printed round the drum, foreshortened toward the edges
+    for (let val = Math.floor(pos) - 3; val <= Math.ceil(pos) + 3; val++) {
+      if (val < 0 || val >= N) continue;
+      const ang = (val - pos) * STEP; if (Math.abs(ang) > 84) continue;
+      const c = Math.cos(rad(ang)), y = r.y - R * Math.sin(rad(ang));
+      const tr = `translate(${r.x} ${y}) scale(1 ${c.toFixed(3)})` + (r.a ? ' rotate(90)' : '');
+      el('text', { x:0, y:0, transform:tr, class:'num', 'font-size':13, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
+    }
   };
-  render();
+  const animateTo = target => {
+    cancelAnimationFrame(anim);
+    const from = pos, t0 = performance.now(), DUR = 140;
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3);
+      pos = from + (target - from) * e; draw();
+      if (k < 1) anim = requestAnimationFrame(tick);
+    };
+    anim = requestAnimationFrame(tick);
+  };
+  Wheel.state.roll[r.id] = r.v;
+  draw();
   bindPress(g, e => {
     const p = toLocal(e, L);
     const a = rad(-r.a), dx = p.x - r.x, dy = p.y - r.y;
     const along = dx * Math.sin(a) + dy * Math.cos(a);
     const nv = Math.max(0, Math.min(N - 1, Wheel.state.roll[r.id] + (along < 0 ? 1 : -1)));
     if (nv === Wheel.state.roll[r.id]) return;
-    Wheel.state.roll[r.id] = nv; render();
+    Wheel.state.roll[r.id] = nv; animateTo(nv);
     Wheel.emit('roller', { id:r.id, value:nv + 1 });
     log(`${r.id} ${nv + 1}`);
   });
 });
 
 /* ================= Rotary dials ================= */
-function lobes(cx, cy, r, n) {
+function lobes(cx, cy, r, n, rot = 0) {
   const P = (a, R) => `${(cx + Math.sin(a) * R).toFixed(1)} ${(cy - Math.cos(a) * R).toFixed(1)}`;
   let d = '';
   for (let k = 0; k < n; k++) {
-    const a0 = rad(k * 360 / n), am = rad((k + .5) * 360 / n), a1 = rad((k + 1) * 360 / n);
+    const a0 = rad(k * 360 / n + rot), am = rad((k + .5) * 360 / n + rot), a1 = rad((k + 1) * 360 / n + rot);
     d += (k ? '' : `M${P(a0, r * .74)}`) + ` Q${P(am - .12, r * 1.18)} ${P(am, r * 1.02)} Q${P(am + .12, r * 1.18)} ${P(a1, r * .74)}`;
   }
   return d + 'Z';
@@ -374,7 +470,9 @@ const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
 ].forEach(d => {
   const N = 16, r = 33, step = 360 / N, R1 = r + 6, R2 = r + 25;
   const g = el('g', { class:'ctl rot', 'data-id':d.id }, $('rotaries'));
-  el('circle', { cx:d.x, cy:d.y, r:R2 + 4, fill:'#050505', filter:'url(#soft)' }, g);
+  el('circle', { cx:d.x, cy:d.y + 3, r:R2 + 7, fill:'#000', filter:'url(#soft)' }, g);
+  el('circle', { cx:d.x, cy:d.y, r:R2 + 6, fill:'url(#bezelRing)' }, g);
+  el('circle', { cx:d.x, cy:d.y, r:R2 + 2, fill:'#020202' }, g);
   const nums = [];
   for (let i = 0; i < N; i++) {
     const col = d.ring[i % d.ring.length];
@@ -400,18 +498,54 @@ const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
     el('rect', { x:d.x - w/2, y:y - 9, width:w, height:18, rx:9, fill:bg }, g);
     el('text', { x:d.x, y:y + .5, class:'num', fill:ink, 'font-size':12 }, g).textContent = s;
   }
+  // recessed ring shading
+  el('circle', { cx:d.x, cy:d.y, r:(R1 + R2) / 2, fill:'none', stroke:'url(#ringShade)', 'stroke-width':R2 - R1 }, g);
+  el('circle', { cx:d.x, cy:d.y, r:R1, fill:'#030303' }, g);
+  const hex = d.c.match(/\w\w/g).map(h => parseInt(h, 16));
   const knob = el('g', { class:'knob' }, g);
-  el('path', { d:lobes(d.x, d.y + 3, r, 8), fill:'#000', opacity:.6 }, knob);
-  el('path', { d:lobes(d.x, d.y, r, 8), fill:d.c, stroke:'#000', 'stroke-opacity':.6, 'stroke-width':1 }, knob);
-  el('path', { d:lobes(d.x, d.y, r, 8), fill:'url(#knobShine)' }, knob);
-  el('circle', { cx:d.x, cy:d.y, r:r * .5, fill:'#fff', opacity:.08 }, knob);
-  el('path', { d:`M${d.x} ${d.y - r - 2} L${d.x + 4} ${d.y - r * .45} L${d.x - 4} ${d.y - r * .45} Z`, fill:'#111' }, knob);
+  const kShadow = el('path', { fill:'#000', opacity:.75, filter:'url(#blur4)' }, knob);
+  const kSkirts = [5, 4, 3, 2, 1].map(o => el('path', { fill:rgb(hex, .35 + (5 - o) * .06), 'data-o':o }, knob));
+  const kFace   = el('path', { fill:d.c }, knob);
+  const clipId = `clip-${d.id}`;
+  const clip = el('clipPath', { id:clipId }, knob);
+  const kClip = el('path', {}, clip);
+  el('circle', { cx:d.x, cy:d.y, r:r * 1.12, fill:'url(#knobLight)', 'clip-path':`url(#${clipId})` }, knob);
+  const kBevel  = el('path', { fill:'none', stroke:'url(#bevel)', 'stroke-width':1.6 }, knob);
+  // dished centre cap + pointer line
+  el('circle', { cx:d.x, cy:d.y, r:r * .46, fill:rgb(hex, .85) }, knob);
+  el('circle', { cx:d.x, cy:d.y, r:r * .46, fill:'url(#capGrad)', stroke:'#000', 'stroke-opacity':.35 }, knob);
+  el('circle', { cx:d.x, cy:d.y - 1, r:r * .46, fill:'none', stroke:'#fff', 'stroke-opacity':.25, 'stroke-width':1, 'stroke-dasharray':`${r * 1.4} 999`, transform:`rotate(150 ${d.x} ${d.y - 1})` }, knob);
+  const kPtr = el('line', { stroke:'#fff', 'stroke-width':3.2, 'stroke-linecap':'round' }, knob);
+  const kPtrS = el('line', { stroke:'#000', 'stroke-opacity':.5, 'stroke-width':5, 'stroke-linecap':'round' }, knob);
+  knob.insertBefore(kPtrS, kPtr);
   el('circle', { cx:d.x, cy:d.y, r:R2 + 28, fill:'transparent' }, g);
+  const drawKnob = ang => {
+    kShadow.setAttribute('d', lobes(d.x + 3, d.y + 8, r, 8, ang));
+    kSkirts.forEach(k => k.setAttribute('d', lobes(d.x, d.y + +k.dataset.o, r, 8, ang)));
+    const face = lobes(d.x, d.y, r, 8, ang);
+    kFace.setAttribute('d', face); kClip.setAttribute('d', face); kBevel.setAttribute('d', face);
+    const a = rad(ang), x1 = d.x + Math.sin(a) * r * .55, y1 = d.y - Math.cos(a) * r * .55;
+    const x2 = d.x + Math.sin(a) * r * .95, y2 = d.y - Math.cos(a) * r * .95;
+    [kPtr, kPtrS].forEach(l => { l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2 + (l === kPtrS ? 1 : 0)); });
+  };
+  let kAng = d.v * step, kAnim = 0;
+  const spinTo = target => {
+    cancelAnimationFrame(kAnim);
+    let diff = ((target - kAng) % 360 + 540) % 360 - 180;
+    const from = kAng, t0 = performance.now();
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / 120), e = 1 - Math.pow(1 - k, 3);
+      kAng = from + diff * e; drawKnob(kAng);
+      if (k < 1) kAnim = requestAnimationFrame(tick); else kAng = target;
+    };
+    kAnim = requestAnimationFrame(tick);
+  };
+  drawKnob(kAng);
 
   Wheel.state.rot[d.id] = d.v;
   const render = () => {
     const v = Wheel.state.rot[d.id];
-    knob.setAttribute('transform', `rotate(${v * step} ${d.x} ${d.y})`);
+    spinTo(v * step);
     nums.forEach((t, i) => t.setAttribute('font-size', i === v ? 14 : 11));
   };
   render();
@@ -475,9 +609,9 @@ const txt = (x, y, s, size, fill = '#fff', anchor = 'middle', weight = 700) => {
 function renderScreen() {
   const s = Wheel.state;
   scr.replaceChildren();
-  el('rect', { x:486, y:174, width:428, height:24, fill:'#111' }, scr);
-  txt(498, 186, Wheel.pages[s.page], 13, '#ffd200', 'start');
-  Wheel.pages.forEach((_, i) => el('circle', { cx:862 + i * 13, cy:186, r:3.6, fill:i === s.page ? '#ffd200' : '#444' }, scr));
+  el('rect', { x:486, y:156, width:428, height:24, fill:'#111' }, scr);
+  txt(498, 168, Wheel.pages[s.page], 13, '#ffd200', 'start');
+  Wheel.pages.forEach((_, i) => el('circle', { cx:862 + i * 13, cy:168, r:3.6, fill:i === s.page ? '#ffd200' : '#444' }, scr));
   if (s.pitLimiter) txt(CX, 214, 'PIT LIMITER', 13, '#ececec').classList.add('blink');
   txt(CX, 300, s.gear, 124, s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
   txt(565, 232, 'KPH', 11, '#888');   txt(565, 258, String(s.speed), 27);
