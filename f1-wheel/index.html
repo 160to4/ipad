@@ -26,9 +26,13 @@
   .paddle.down .pad { filter:brightness(1.9); }
   .roller.down .drum { filter:brightness(1.35); }
   .rot.down .knob { filter:brightness(1.2); }
-  .lbl { font-weight:800; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
-  .print { fill:#d3d6db; font-size:10px; font-weight:800; letter-spacing:.6px; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
-  .num { font-weight:900; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+  /* pad-printed / decal lettering: condensed DIN-style face (built into iPadOS), flat ink with a slight worn texture */
+  .lbl, .print, .num { font-family:"DIN Alternate","DIN Condensed","Avenir Next Condensed","Arial Narrow","Helvetica Neue",sans-serif;
+                       text-anchor:middle; dominant-baseline:central; pointer-events:none; filter:url(#ink); }
+  .lbl { font-weight:700; letter-spacing:.2px; }
+  .print { fill:#ecebe6; fill-opacity:.9; font-size:10.5px; font-weight:700; letter-spacing:1.1px; }
+  .num { font-weight:700; }
+  .num.roll { filter:none; }
   .scr { font-family:"Menlo","SF Mono",ui-monospace,monospace; pointer-events:none; }
   .blink { animation:blink .5s steps(1) infinite; }
   @keyframes blink { 50% { opacity:0; } }
@@ -152,6 +156,17 @@
       <feComposite in="speck" in2="SourceAlpha" operator="in" result="tex"/>
       <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="tex"/></feMerge>
     </filter>
+    <!-- printed ink: breaks up the letter edges/fill very slightly like pad print -->
+    <filter id="ink" x="-10%" y="-100%" width="120%" height="300%">
+      <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="4" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.7 1.2" result="m"/>
+      <feComposite in="SourceGraphic" in2="m" operator="in"/>
+    </filter>
+    <!-- vinyl sticker sheen -->
+    <linearGradient id="stickerSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".12"/>
+    </linearGradient>
   </defs>
 
   <g id="paddles"></g>
@@ -170,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.07';
+const APP_V = 'v1.08';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -182,6 +197,14 @@ const el = (tag, attrs = {}, parent) => {
 const rad = d => d * Math.PI / 180;
 const MIRROR = `translate(${W},0) scale(-1,1)`;
 const mx = x => W - x;
+
+function sticker(parent, x, y, w, h, fill, rot = 0) {
+  const g = el('g', rot ? { transform:`rotate(${rot} ${x} ${y})` } : {}, parent);
+  el('rect', { x:x - w/2, y:y - h/2 + .8, width:w, height:h, rx:2.5, fill:'#000', opacity:.45 }, g);
+  el('rect', { x:x - w/2, y:y - h/2, width:w, height:h, rx:2.5, fill }, g);
+  el('rect', { x:x - w/2, y:y - h/2, width:w, height:h, rx:2.5, fill:'url(#stickerSheen)', stroke:'#000', 'stroke-opacity':.35, 'stroke-width':.6 }, g);
+  return g;
+}
 
 /* ================= State + events ================= */
 const Wheel = window.Wheel = {
@@ -252,8 +275,23 @@ el('path', { d:'M450 492 C520 478 880 478 950 492 C990 502 985 560 960 600 C930 
 
 /* ================= Grips (rubber) ================= */
 const GRIP = 'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C220 560 214 630 196 676 C182 712 152 728 124 720 C92 710 72 682 66 642 C56 582 46 520 48 460 C50 400 66 350 78 300 Z';
+// pocket cut into the top of each grip so the roller + its label sit on carbon
+const CUT = { cx:159.6, cy:244.2, w:100, h:76, rot:28 };
+const cutRect = attrs => el('rect', { x:CUT.cx - CUT.w/2, y:CUT.cy - CUT.h/2, width:CUT.w, height:CUT.h, rx:18,
+                                      transform:`rotate(${CUT.rot} ${CUT.cx} ${CUT.cy})`, ...attrs });
+const defs = svg.querySelector('defs');
+const gm = el('mask', { id:'gripCut', maskUnits:'userSpaceOnUse', x:0, y:0, width:W, height:800 }, defs);
+el('rect', { x:0, y:0, width:W, height:800, fill:'#fff' }, gm);
+gm.appendChild(cutRect({ fill:'#000' }));
+const gc = el('clipPath', { id:'gripClip' }, defs);
+el('path', { d:'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C220 560 214 630 196 676 C182 712 152 728 124 720 C92 710 72 682 66 642 C56 582 46 520 48 460 C50 400 66 350 78 300 Z' }, gc);
 ['', MIRROR].forEach(t => {
-  const gg = el('g', { transform:t }, $('grips'));
+  const gw = el('g', { transform:t }, $('grips'));
+  const gg = el('g', { mask:'url(#gripCut)' }, gw);
+  // rubber lip around the pocket
+  const lip = el('g', { 'clip-path':'url(#gripClip)' }, gw);
+  lip.appendChild(cutRect({ fill:'none', stroke:'#000', 'stroke-width':5, opacity:.8 }));
+  lip.appendChild(cutRect({ fill:'none', stroke:'#2a2b2e', 'stroke-width':1.2 }));
   el('path', { d:GRIP, fill:'#0b0b0c', filter:'url(#rubber)' }, gg);
   el('path', { d:GRIP, fill:'url(#gripShade)' }, gg);
   el('path', { d:GRIP, fill:'url(#gripTopBot)' }, gg);
@@ -273,7 +311,7 @@ const D = $('decor');
   el('circle', { cx:x, cy:y, r:6.5, fill:'#6b6e73', stroke:'#1a1a1a', 'stroke-width':2 }, D);
   el('path', { d:`M${x-3.5} ${y} h7 M${x} ${y-3.5} v7`, stroke:'#2a2a2a', 'stroke-width':1.6 }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.07';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.08';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -384,8 +422,8 @@ const BTN_R = [
 /* ================= Thumb rollers: knurled anodised drums in carbon slots ================= */
 const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 [
-  { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[170, 282, -18] },
-  { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(170), 282, 18] },
+  { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[149.5, 263, 28] },
+  { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(149.5), 263, -28] },
   { id:'MGU',   x:368, y:318, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[368, 376, 0], tag:true },
   { id:'BBAL',  x:mx(368), y:318, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(368), 376, 0], tag:true },
   { id:'MID',   x:368, y:455, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[368, 513, 0], tag:true },
@@ -409,7 +447,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
   // slot lip casting a shadow onto the drum
   el('rect', { x:x0 - 2, y:y0 - 2, width:w + 4, height:h + 4, rx:4, fill:'none', stroke:'#000', 'stroke-width':3.5, opacity:.85 }, L);
   const [lx, ly, la] = r.lab;
-  if (r.tag) el('rect', { x:lx - 20, y:ly - 8, width:40, height:16, rx:8, fill:'#0b0b0c', stroke:'#2a2a2a' }, g);
+  if (r.tag) sticker(g, lx, ly, 40, 15, '#101012', la);
   el('text', { x:lx, y:ly, class:'print', 'font-size':9.5, transform:`rotate(${la} ${lx} ${ly})` }, g).textContent = r.id;
 
   let pos = r.v, anim = 0;
@@ -431,7 +469,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
       const ang = (val - pos) * STEP; if (Math.abs(ang) > 84) continue;
       const c = Math.cos(rad(ang)), y = r.y - R * Math.sin(rad(ang));
       const tr = `translate(${r.x} ${y}) scale(1 ${c.toFixed(3)})` + (r.a ? ' rotate(90)' : '');
-      el('text', { x:0, y:0, transform:tr, class:'num', 'font-size':13, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
+      el('text', { x:0, y:0, transform:tr, class:'num roll', 'font-size':14, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
     }
   };
   const animateTo = target => {
@@ -498,15 +536,15 @@ const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
       let x = d.x + Math.sin(a) * Rt, y = d.y - Math.cos(a) * Rt * .9;
       if (i === 0) y = d.y - R2 - 13;
       if (i === 8) y = d.y + R2 + 13;
-      const w = f.length * 6.8 + 9;
-      el('rect', { x:x - w/2, y:y - 7.5, width:w, height:15, rx:7.5, fill:TAG_COLS[i % TAG_COLS.length] }, g);
-      el('text', { x, y:y + .5, class:'num', fill:'#fff', 'font-size':9.5 }, g).textContent = f;
+      const w = f.length * 6.6 + 8;
+      sticker(g, x, y, w, 14, TAG_COLS[i % TAG_COLS.length]);
+      el('text', { x, y:y + .6, class:'num', fill:'#fff', 'font-size':10, 'letter-spacing':.4 }, g).textContent = f;
     });
   }
   if (d.tag) {
-    const [s, bg, ink] = d.tag, w = s.length * 8.5 + 16, y = d.y + R2 + 18;
-    el('rect', { x:d.x - w/2, y:y - 9, width:w, height:18, rx:9, fill:bg }, g);
-    el('text', { x:d.x, y:y + .5, class:'num', fill:ink, 'font-size':12 }, g).textContent = s;
+    const [s, bg, ink] = d.tag, w = s.length * 8.5 + 14, y = d.y + R2 + 18;
+    sticker(g, d.x, y, w, 17, bg);
+    el('text', { x:d.x, y:y + .8, class:'num', fill:ink, 'font-size':13, 'letter-spacing':1 }, g).textContent = s;
   }
   // recessed ring shading
   el('circle', { cx:d.x, cy:d.y, r:(R1 + R2) / 2, fill:'none', stroke:'url(#ringShade)', 'stroke-width':R2 - R1 }, g);
