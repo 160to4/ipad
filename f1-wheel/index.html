@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.10';
+const APP_V = 'v1.11';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.10';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.11';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -415,7 +415,7 @@ bindPress(SL, () => {
     if (n >= 15) {
       clearInterval(t);
       Wheel.setShiftLights(15, true); Wheel.setSideLights(true, '#4a6bff', true);
-      setTimeout(() => { Wheel.setShiftLights(0); Wheel.setSideLights(false); sweeping = false; }, 1200);
+      setTimeout(() => { sweeping = false; Wheel.setSideLights(false); renderLeds(); }, 1200);
     }
   }, 45);
   log('LED TEST');
@@ -463,7 +463,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
 [
   { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[148.3, 265.5, 28] },
   { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(148.3), 265.5, -28] },
-  { id:'MGU',   x:385, y:318, bare:true, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[415, 318, -90], tag:true },
+  { id:'BMIG',  x:385, y:318, bare:true, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[415, 318, -90], tag:true, tw:46 },
   { id:'BBAL',  x:mx(385), y:318, bare:true, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(415), 318, 90], tag:true },
   { id:'MID',   x:372, y:470, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[372, 534, 0], tag:true },
   { id:'EB',    x:mx(372), y:470, a:0, c:[42,124,70], ink:'#f1f1f1', v:9, lab:[mx(372), 534, 0], tag:true },
@@ -496,7 +496,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
   if (!r.bare) el('rect', { x:x0 - 2, y:y0 - 2, width:w + 4, height:h + 4, rx:4, fill:'none', stroke:'#000', 'stroke-width':3.5, opacity:.85 }, L);
   else el('rect', { x:x0, y:y0, width:w, height:h, rx:2, fill:'none', stroke:'#000', 'stroke-opacity':.7, 'stroke-width':1 }, L);
   const [lx, ly, la] = r.lab;
-  if (r.tag) sticker(g, lx, ly, 42, 16, '#101012', la);
+  if (r.tag) sticker(g, lx, ly, r.tw || 42, 16, '#101012', la);
   el('text', { x:lx, y:ly, class:'print', 'font-size':9.5, transform:`rotate(${la} ${lx} ${ly})` }, g).textContent = r.id;
 
   let pos = r.v, anim = 0;
@@ -559,76 +559,91 @@ function wedge(cx, cy, r1, r2, a0, a1) {
   const P = (a, R) => `${(cx + Math.sin(rad(a)) * R).toFixed(2)} ${(cy - Math.cos(rad(a)) * R).toFixed(2)}`;
   return `M${P(a0, r2)} A${r2} ${r2} 0 0 1 ${P(a1, r2)} L${P(a1, r1)} A${r1} ${r1} 0 0 0 ${P(a0, r1)}Z`;
 }
-const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
-[
-  { id:'STRAT', x:530, y:562, c:'#ffc400', ring:['#ffc400','#ffffff','#1f6fe0','#ffffff'], v:0, tag:['STRAT','#ffc400','#1a1300'] },
-  { id:'MULTI', x:CX,  y:560, c:'#e8123c', ring:['#e8123c','#ffffff'], v:0, funcs:true },
-  { id:'PWR',   x:870, y:562, c:'#19c3d6', ring:['#19c3d6','#ffffff','#7b3fe4','#ffffff'], v:0, tag:['PWR','#19c3d6','#002226'] },
-].forEach(d => {
-  const N = 16, r = 36, step = 360 / N, R1 = r + 6, R2 = r + 26;
-  const g = el('g', { class:'ctl rot', 'data-id':d.id }, $('rotaries'));
-  el('circle', { cx:d.x, cy:d.y + 3, r:R2 + 7, fill:'#000', filter:'url(#soft)' }, g);
-  el('circle', { cx:d.x, cy:d.y, r:R2 + 6, fill:'url(#bezelRing)' }, g);
-  el('circle', { cx:d.x, cy:d.y, r:R2 + 2, fill:'#020202' }, g);
-  const nums = [];
-  for (let i = 0; i < N; i++) {
-    const col = d.ring[i % d.ring.length];
-    el('path', { d:wedge(d.x, d.y, R1, R2, i * step - step / 2 + .5, i * step + step / 2 - .5), fill:col }, g);
-    const a = rad(i * step), Rn = (R1 + R2) / 2;
-    const dark = ['#ffffff','#ffc400','#19c3d6'].includes(col);
-    nums.push(el('text', { x:d.x + Math.sin(a) * Rn, y:d.y - Math.cos(a) * Rn, class:'num', fill:dark ? '#111' : '#fff', 'font-size':11 }, g));
-    nums[i].textContent = i + 1;
+const TAG_COLS = ['#c4162f','#1f5fbf','#6a35c4','#139966','#d99a00','#d96500'];
+function fluted(cx, cy, r, n, depth, rot = 0) {
+  const P = (a, R) => `${(cx + Math.sin(a) * R).toFixed(2)} ${(cy - Math.cos(a) * R).toFixed(2)}`;
+  let d = '';
+  for (let k = 0; k < n; k++) {
+    const a0 = rad(k * 360 / n + rot), am = rad((k + .5) * 360 / n + rot), a1 = rad((k + 1) * 360 / n + rot);
+    d += (k ? '' : `M${P(a0, r)}`) + ` Q${P(am, r * (1 - depth * 2))} ${P(a1, r)}`;
   }
+  return d + 'Z';
+}
+[
+  { id:'STRAT', x:530, y:562, c:[214,160,0],  ring:['#dfa800','#c99600'], ink:'#141414', v:0, tag:['STRAT','#dfa800','#161100'] },
+  { id:'MULTI', x:CX,  y:560, c:[170,20,30],  ring:['#b5121b','#1c1c1e'], ink:'#f2f2f2', v:0, funcs:true },
+  { id:'PWR',   x:870, y:562, c:[14,138,152], ring:['#0f8f9e','#0b7784'], ink:'#06191b', v:0, tag:['PWR','#0f8f9e','#04181a'] },
+].forEach(d => {
+  const N = 16, r = 34, step = 360 / N, R1 = r + 5, R2 = r + 25;
+  const g = el('g', { class:'ctl rot', 'data-id':d.id }, $('rotaries'));
+  const col = (k = 1) => rgb(d.c, k);
+  // printed decal ring (flat on the carbon)
+  el('circle', { cx:d.x, cy:d.y + 1, r:R2 + .5, fill:'#000', opacity:.55 }, g);
+  for (let i = 0; i < N; i++) {
+    el('path', { d:wedge(d.x, d.y, R1, R2, i * step - step / 2, i * step + step / 2), fill:d.ring[i % 2] }, g);
+    const a = rad(i * step);
+    el('line', { x1:d.x + Math.sin(a + rad(step / 2)) * R1, y1:d.y - Math.cos(a + rad(step / 2)) * R1,
+                 x2:d.x + Math.sin(a + rad(step / 2)) * R2, y2:d.y - Math.cos(a + rad(step / 2)) * R2, stroke:'#000', 'stroke-opacity':.45, 'stroke-width':.7 }, g);
+    const Rn = (R1 + R2) / 2 + .5;
+    const ink = d.ring[i % 2] === '#1c1c1e' ? '#f2f2f2' : d.ink;
+    el('text', { x:d.x + Math.sin(a) * Rn, y:d.y - Math.cos(a) * Rn + .5, class:'num', fill:ink, 'font-size':11.5 }, g).textContent = i + 1;
+  }
+  el('circle', { cx:d.x, cy:d.y, r:(R1 + R2) / 2, fill:'none', stroke:'url(#stickerSheen)', 'stroke-width':R2 - R1 }, g);
+  el('circle', { cx:d.x, cy:d.y, r:R2, fill:'none', stroke:'#000', 'stroke-opacity':.6, 'stroke-width':1 }, g);
+  // knob well
+  el('circle', { cx:d.x, cy:d.y, r:R1, fill:'#030303' }, g);
+  el('circle', { cx:d.x, cy:d.y, r:R1 - 1, fill:'none', stroke:'url(#ringShade)', 'stroke-width':2 }, g);
+
   if (d.funcs) {
     MULTI_FUNCS.forEach((f, i) => {
-      const a = rad(i * step), Rt = R2 + 22;
+      const a = rad(i * step), Rt = R2 + 21;
       let x = d.x + Math.sin(a) * Rt, y = d.y - Math.cos(a) * Rt * .9;
-      if (i === 0) y = d.y - R2 - 13;
-      if (i === 8) y = d.y + R2 + 13;
-      const w = f.length * 6.6 + 8;
-      sticker(g, x, y, w, 14, TAG_COLS[i % TAG_COLS.length]);
-      el('text', { x, y:y + .6, class:'num', fill:'#fff', 'font-size':10, 'letter-spacing':.4 }, g).textContent = f;
+      if (i === 0) y = d.y - R2 - 12;
+      if (i === 8) y = d.y + R2 + 12;
+      const w = f.length * 6.2 + 7;
+      sticker(g, x, y, w, 13, TAG_COLS[i % TAG_COLS.length]);
+      el('text', { x, y:y + .6, class:'num', fill:'#fff', 'font-size':9.5, 'letter-spacing':.5 }, g).textContent = f;
     });
   }
   if (d.tag) {
-    const [s, bg, ink] = d.tag, w = s.length * 8.5 + 14, y = d.y + R2 + 18;
-    sticker(g, d.x, y, w, 17, bg);
-    el('text', { x:d.x, y:y + .8, class:'num', fill:ink, 'font-size':13, 'letter-spacing':1 }, g).textContent = s;
+    const [s, bg, ink] = d.tag, w = s.length * 8 + 14, y = d.y + R2 + 17;
+    sticker(g, d.x, y, w, 16, bg);
+    el('text', { x:d.x, y:y + .8, class:'num', fill:ink, 'font-size':12.5, 'letter-spacing':1.2 }, g).textContent = s;
   }
-  // recessed ring shading
-  el('circle', { cx:d.x, cy:d.y, r:(R1 + R2) / 2, fill:'none', stroke:'url(#ringShade)', 'stroke-width':R2 - R1 }, g);
-  el('circle', { cx:d.x, cy:d.y, r:R1, fill:'#030303' }, g);
-  const hex = d.c.match(/\w\w/g).map(h => parseInt(h, 16));
+
+  // machined, anodised knob: fluted grip, side wall, chamfered top with lathe rings, engraved pointer
+  const FL = 28, DEP = .045;
   const knob = el('g', { class:'knob' }, g);
-  const kShadow = el('path', { fill:'#000', opacity:.75, filter:'url(#blur4)' }, knob);
-  const kSkirts = [5, 4, 3, 2, 1].map(o => el('path', { fill:rgb(hex, .35 + (5 - o) * .06), 'data-o':o }, knob));
-  const kFace   = el('path', { fill:d.c }, knob);
-  const clipId = `clip-${d.id}`;
-  const clip = el('clipPath', { id:clipId }, knob);
-  const kClip = el('path', {}, clip);
-  el('circle', { cx:d.x, cy:d.y, r:r * 1.12, fill:'url(#knobLight)', 'clip-path':`url(#${clipId})` }, knob);
-  const kBevel  = el('path', { fill:'none', stroke:'url(#bevel)', 'stroke-width':1.6 }, knob);
-  // dished centre cap + pointer line
-  el('circle', { cx:d.x, cy:d.y, r:r * .46, fill:rgb(hex, .85) }, knob);
-  el('circle', { cx:d.x, cy:d.y, r:r * .46, fill:'url(#capGrad)', stroke:'#000', 'stroke-opacity':.35 }, knob);
-  el('circle', { cx:d.x, cy:d.y - 1, r:r * .46, fill:'none', stroke:'#fff', 'stroke-opacity':.25, 'stroke-width':1, 'stroke-dasharray':`${r * 1.4} 999`, transform:`rotate(150 ${d.x} ${d.y - 1})` }, knob);
-  const kPtr = el('line', { stroke:'#fff', 'stroke-width':3.2, 'stroke-linecap':'round' }, knob);
-  const kPtrS = el('line', { stroke:'#000', 'stroke-opacity':.5, 'stroke-width':5, 'stroke-linecap':'round' }, knob);
-  knob.insertBefore(kPtrS, kPtr);
+  const kShadow = el('path', { fill:'#000', opacity:.8, filter:'url(#blur4)' }, knob);
+  const kSides = [6, 5, 4, 3, 2, 1].map(o => el('path', { fill:col(.28 + (6 - o) * .05), 'data-o':o }, knob));
+  const kFlute = el('path', { fill:col(.8) }, knob);
+  const kFluteL = el('path', { fill:'url(#bevel)', opacity:.55 }, knob);
+  const topR = r * .8;
+  el('circle', { cx:d.x, cy:d.y, r:topR + 1.5, fill:'none', stroke:'url(#bevel)', 'stroke-width':2.4 }, knob);   // chamfer
+  el('circle', { cx:d.x, cy:d.y, r:topR, fill:col(.92) }, knob);
+  for (let rr = topR * .22; rr < topR; rr += 2.2) el('circle', { cx:d.x, cy:d.y, r:rr, fill:'none', stroke:(Math.round(rr) % 2) ? '#fff' : '#000', 'stroke-opacity':.05, 'stroke-width':1 }, knob);
+  el('circle', { cx:d.x, cy:d.y, r:topR, fill:'url(#knobLight)' }, knob);
+  const kPtrS = el('line', { stroke:'#000', 'stroke-opacity':.55, 'stroke-width':4, 'stroke-linecap':'round' }, knob);
+  const kPtr = el('line', { stroke:'#f4f4f4', 'stroke-width':2.6, 'stroke-linecap':'round' }, knob);
+  const kNotch = el('path', { fill:'#f4f4f4' }, knob);
   el('circle', { cx:d.x, cy:d.y, r:R2 + 28, fill:'transparent' }, g);
+
   const drawKnob = ang => {
-    kShadow.setAttribute('d', lobes(d.x + 3, d.y + 8, r, 8, ang));
-    kSkirts.forEach(k => k.setAttribute('d', lobes(d.x, d.y + +k.dataset.o, r, 8, ang)));
-    const face = lobes(d.x, d.y, r, 8, ang);
-    kFace.setAttribute('d', face); kClip.setAttribute('d', face); kBevel.setAttribute('d', face);
-    const a = rad(ang), x1 = d.x + Math.sin(a) * r * .55, y1 = d.y - Math.cos(a) * r * .55;
-    const x2 = d.x + Math.sin(a) * r * .95, y2 = d.y - Math.cos(a) * r * .95;
-    [kPtr, kPtrS].forEach(l => { l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2 + (l === kPtrS ? 1 : 0)); });
+    kShadow.setAttribute('d', fluted(d.x + 3, d.y + 9, r, FL, DEP, ang));
+    kSides.forEach(k => k.setAttribute('d', fluted(d.x, d.y + +k.dataset.o, r, FL, DEP, ang)));
+    const f = fluted(d.x, d.y, r, FL, DEP, ang);
+    kFlute.setAttribute('d', f); kFluteL.setAttribute('d', f);
+    const a = rad(ang), P = R => [d.x + Math.sin(a) * R, d.y - Math.cos(a) * R];
+    const [x1, y1] = P(topR * .25), [x2, y2] = P(topR * .9);
+    kPtr.setAttribute('x1', x1); kPtr.setAttribute('y1', y1); kPtr.setAttribute('x2', x2); kPtr.setAttribute('y2', y2);
+    kPtrS.setAttribute('x1', x1); kPtrS.setAttribute('y1', y1 - .8); kPtrS.setAttribute('x2', x2); kPtrS.setAttribute('y2', y2 - .8);
+    const [nx, ny] = P(r - 1), aL = a - .06, aR = a + .06;
+    kNotch.setAttribute('d', `M${d.x + Math.sin(aL) * (r + .5)} ${d.y - Math.cos(aL) * (r + .5)} L${d.x + Math.sin(aR) * (r + .5)} ${d.y - Math.cos(aR) * (r + .5)} L${d.x + Math.sin(a) * (r - 5)} ${d.y - Math.cos(a) * (r - 5)} Z`);
   };
   let kAng = d.v * step, kAnim = 0;
   const spinTo = target => {
     cancelAnimationFrame(kAnim);
-    let diff = ((target - kAng) % 360 + 540) % 360 - 180;
+    const diff = ((target - kAng) % 360 + 540) % 360 - 180;
     const from = kAng, t0 = performance.now();
     const tick = now => {
       const k = Math.min(1, (now - t0) / 120), e = 1 - Math.pow(1 - k, 3);
@@ -640,16 +655,10 @@ const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
   drawKnob(kAng);
 
   Wheel.state.rot[d.id] = d.v;
-  const render = () => {
-    const v = Wheel.state.rot[d.id];
-    spinTo(v * step);
-    nums.forEach((t, i) => t.setAttribute('font-size', i === v ? 14 : 11));
-  };
-  render();
   bindPress(g, e => {
     const p = toLocal(e, svg);
     const nv = (Wheel.state.rot[d.id] + (p.x < d.x ? -1 : 1) + N) % N;
-    Wheel.state.rot[d.id] = nv; render();
+    Wheel.state.rot[d.id] = nv; spinTo(nv * step);
     Wheel.emit('rotary', { id:d.id, value:nv + 1, func: d.funcs ? MULTI_FUNCS[nv] : undefined });
     log(d.funcs ? `MULTI ${nv + 1} ${MULTI_FUNCS[nv]}` : `${d.id} ${nv + 1}`);
   });
@@ -706,22 +715,29 @@ const txt = (x, y, s, size, fill = '#fff', anchor = 'middle', weight = 700) => {
 function renderScreen() {
   const s = Wheel.state;
   scr.replaceChildren();
-  el('rect', { x:486, y:156, width:428, height:24, fill:'#111' }, scr);
-  txt(498, 168, Wheel.pages[s.page], 13, '#ffd200', 'start');
-  Wheel.pages.forEach((_, i) => el('circle', { cx:862 + i * 13, cy:168, r:3.6, fill:i === s.page ? '#ffd200' : '#444' }, scr));
-  if (s.pitLimiter) txt(CX, 214, 'PIT LIMITER', 13, '#ececec').classList.add('blink');
-  txt(CX, 300, s.gear, 124, s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
-  txt(565, 232, 'KPH', 11, '#888');   txt(565, 258, String(s.speed), 27);
-  txt(835, 232, 'LAP', 11, '#888');   txt(835, 258, '--', 27);
-  txt(565, 308, 'BB', 11, '#888');    txt(565, 332, s.bb.toFixed(1), 22, '#5ad1ff');
-  txt(835, 308, 'MULTI', 11, '#888'); txt(835, 332, MULTI_FUNCS[s.rot.MULTI], 22, '#ff5a78');
-  [['DRS', s.drs, '#16c454'], ['OT', s.overtake, '#e10600'], ['PIT', s.pitLimiter, '#ececec']].forEach(([l, on, c], i) => {
-    const x = 580 + i * 82;
-    el('rect', { x, y:378, width:74, height:24, rx:12, fill:on ? c : '#151515', stroke:on ? c : '#333' }, scr);
-    txt(x + 37, 390, l, 12.5, on ? '#000' : '#555');
-  });
-  txt(CX, 424, '› ' + s.lastEvent, 11.5, '#777');
+  // grid: [KPH | GEAR | LAP] over [BB | GEAR | MULTI], status row across the bottom
+  const X0 = 486, X1 = 604, X2 = 796, X3 = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
+  const rule = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, stroke:'#fff', 'stroke-width':1.6, 'stroke-opacity':.9 }, scr);
+  rule(X1, Y0, X1, YB); rule(X2, Y0, X2, YB);
+  rule(X0, YM, X1, YM); rule(X2, YM, X3, YM);
+  rule(X0, YB, X3, YB);
+  const cell = (cx, top, label, value, size, color = '#fff') => {
+    txt(cx, top + 20, label, 12, '#9a9a9a');
+    txt(cx, top + 70, value, size, color);
+  };
+  cell((X0 + X1) / 2, Y0, 'KPH', String(s.speed), 34);
+  cell((X2 + X3) / 2, Y0, 'LAP', '--', 34);
+  cell((X0 + X1) / 2, YM, 'BB', s.bb.toFixed(1), 30, '#5ad1ff');
+  cell((X2 + X3) / 2, YM, 'MULTI', MULTI_FUNCS[s.rot.MULTI], 30, '#ff5a78');
+  txt(CX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
+  txt(CX, 282, s.gear, 140, s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
+  if (s.pitLimiter) txt(CX, 382, 'PIT LIMITER', 14, '#ececec').classList.add('blink');
+  else if (s.overtake) txt(CX, 382, 'OVERTAKE', 14, '#ff5a50');
+  txt(CX, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
 }
+// DRS open = first two (green) shift lights on
+function renderLeds() { if (!sweeping) Wheel.setShiftLights(Wheel.state.drs ? 2 : 0); }
+Wheel.on('change', renderLeds);
 Wheel.on('change', renderScreen);
 renderScreen();
 /* ---------- Offline support (same approach as Flight Deck Tools) ---------- */
