@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.08';
+const APP_V = 'v1.09';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -254,7 +254,7 @@ function mirrorPath(start, half) {
   }
   return d + 'Z';
 }
-const HOLE = [[222,282],[262,262,318,268,334,300],[348,330,334,372,300,386],[268,398,232,390,222,360]];
+const HOLE = [[212,266],[262,252,340,250,386,258],[400,261,404,280,402,300],[401,330,400,350,398,368],[396,392,380,402,352,404],[320,406,280,409,252,410],[230,412,218,400,216,384],[214,350,212,300,212,266]];
 const holePath = (m) => {
   const X = x => m ? mx(x) : x;
   const [s, ...cs] = HOLE;
@@ -274,9 +274,9 @@ el('path', { d:'M450 492 C520 478 880 478 950 492 C990 502 985 560 960 600 C930 
              fill:'url(#podSheen)', opacity:.7 }, BL);
 
 /* ================= Grips (rubber) ================= */
-const GRIP = 'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C220 560 214 630 196 676 C182 712 152 728 124 720 C92 710 72 682 66 642 C56 582 46 520 48 460 C50 400 66 350 78 300 Z';
+const GRIP = 'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C222 560 228 632 218 680 C210 716 182 734 152 730 C120 726 96 704 86 666 C72 606 50 530 48 460 C50 400 66 350 78 300 Z';
 // pocket cut into the top of each grip so the roller + its label sit on carbon
-const CUT = { cx:159.6, cy:244.2, w:100, h:76, rot:28 };
+const CUT = { cx:160.2, cy:243, w:112, h:84, rot:28 };
 const cutRect = attrs => el('rect', { x:CUT.cx - CUT.w/2, y:CUT.cy - CUT.h/2, width:CUT.w, height:CUT.h, rx:18,
                                       transform:`rotate(${CUT.rot} ${CUT.cx} ${CUT.cy})`, ...attrs });
 const defs = svg.querySelector('defs');
@@ -284,7 +284,7 @@ const gm = el('mask', { id:'gripCut', maskUnits:'userSpaceOnUse', x:0, y:0, widt
 el('rect', { x:0, y:0, width:W, height:800, fill:'#fff' }, gm);
 gm.appendChild(cutRect({ fill:'#000' }));
 const gc = el('clipPath', { id:'gripClip' }, defs);
-el('path', { d:'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C220 560 214 630 196 676 C182 712 152 728 124 720 C92 710 72 682 66 642 C56 582 46 520 48 460 C50 400 66 350 78 300 Z' }, gc);
+el('path', { d:'M78 300 C70 250 100 214 146 212 C190 210 222 228 232 258 C240 284 232 306 220 322 C212 380 214 440 216 480 C222 560 228 632 218 680 C210 716 182 734 152 730 C120 726 96 704 86 666 C72 606 50 530 48 460 C50 400 66 350 78 300 Z' }, gc);
 ['', MIRROR].forEach(t => {
   const gw = el('g', { transform:t }, $('grips'));
   const gg = el('g', { mask:'url(#gripCut)' }, gw);
@@ -311,13 +311,13 @@ const D = $('decor');
   el('circle', { cx:x, cy:y, r:6.5, fill:'#6b6e73', stroke:'#1a1a1a', 'stroke-width':2 }, D);
   el('path', { d:`M${x-3.5} ${y} h7 M${x} ${y-3.5} v7`, stroke:'#2a2a2a', 'stroke-width':1.6 }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.08';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.09';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
 [
-  { id:'SHIFT_DN', side:'L', label:'−', fs:26, tx:280, ty:330, d:'M380 275 L215 268 Q200 268 200 285 L202 392 Q204 406 220 406 L380 398 Z' },
-  { id:'SHIFT_UP', side:'R', label:'+', fs:26, tx:280, ty:330, d:'M380 275 L215 268 Q200 268 200 285 L202 392 Q204 406 220 406 L380 398 Z' },
+  { id:'SHIFT_DN', side:'L', label:'−', fs:28, tx:270, ty:342, d:'M430 268 L250 286 C222 289 206 302 206 326 L208 362 C210 388 226 398 252 396 L430 392 Z' },
+  { id:'SHIFT_UP', side:'R', label:'+', fs:28, tx:270, ty:342, d:'M430 268 L250 286 C222 289 206 302 206 326 L208 362 C210 388 226 398 252 396 L430 392 Z' },
   { id:'CLUTCH_L', side:'L', label:'CL', fs:11, tx:262, ty:580, d:'M380 505 L228 510 Q214 512 214 528 L220 640 Q223 654 238 650 L360 600 Z' },
   { id:'CLUTCH_R', side:'R', label:'CL', fs:11, tx:262, ty:580, d:'M380 505 L228 510 Q214 512 214 528 L220 640 Q223 654 238 650 L360 600 Z' },
 ].forEach(p => {
@@ -325,6 +325,7 @@ const OV = $('overlay');
   const t = p.side === 'R' ? MIRROR : '';
   el('path', { d:p.d, class:'pad', fill:'url(#carbon2)', stroke:'#000', 'stroke-width':2, transform:t }, g);
   el('path', { d:p.d, fill:'url(#podSheen)', transform:t }, g);
+  el('path', { d:p.d, fill:'none', stroke:'#4a4d52', 'stroke-opacity':.6, 'stroke-width':1.2, transform:t }, g);
   el('text', { x:p.side === 'R' ? mx(p.tx) : p.tx, y:p.ty, class:'lbl', fill:'#d8d8d8', 'font-size':p.fs }, OV).textContent = p.label;
   bindPress(g, () => press(p.id));
 });
@@ -340,28 +341,53 @@ el('path', { d:SCREEN, fill:'#000', stroke:'#000', 'stroke-width':3 }, DSP);
 const scr = el('g', { class:'scr' }, DSP);
 el('path', { d:SCREEN, fill:'url(#screenGlass)', 'pointer-events':'none' }, DSP);
 
-/* ================= Shift + side lights (outside the display) ================= */
+/* ================= Shift + side lights: domed bulbs in deep sockets ================= */
+const ledDefs = svg.querySelector('defs');
+const hexRgb = h => h.match(/\w\w/g).map(x => parseInt(x, 16));
+const ledGradCache = {};
+function ledGrad(color, on) {
+  const id = `led-${on ? 'on' : 'off'}-${color.slice(1)}`;
+  if (ledGradCache[id]) return id;
+  const [r, g, b] = hexRgb(color), mix = (k, w = 0) => `rgb(${[r, g, b].map(v => Math.round(v * k + 255 * w)).join(',')})`;
+  const gr = el('radialGradient', { id, cx:.42, cy:.38, r:.7 }, ledDefs);
+  const stops = on ? [[0, mix(.35, .65)], [.3, mix(1)], [.8, mix(.7)], [1, mix(.35)]]
+                   : [[0, mix(.32)], [.45, mix(.16)], [1, '#040404']];
+  stops.forEach(([o, c]) => el('stop', { offset:o, 'stop-color':c }, gr));
+  ledGradCache[id] = 1; return id;
+}
+// socket: dark cup, lower inner wall catches a little light
+const sg = el('linearGradient', { id:'ledSocket', x1:0, y1:0, x2:0, y2:1 }, ledDefs);
+[[0, '#000'], [.55, '#050505'], [1, '#2a2b2e']].forEach(([o, c]) => el('stop', { offset:o, 'stop-color':c }, sg));
+function makeLed(parent, x, y, r, color) {
+  const g = el('g', {}, parent);
+  el('circle', { cx:x, cy:y, r:r + 3.5, fill:'url(#ledSocket)', stroke:'#000', 'stroke-width':1 }, g);
+  el('circle', { cx:x + .6, cy:y + 1.6, r:r, fill:'#000', opacity:.9 }, g);                // bulb shadow in the cup
+  const bulb = el('circle', { cx:x, cy:y, r, fill:`url(#${ledGrad(color, false)})` }, g);
+  el('ellipse', { cx:x - r * .32, cy:y - r * .38, rx:r * .38, ry:r * .26, fill:'#fff', opacity:.55, transform:`rotate(-30 ${x - r * .32} ${y - r * .38})` }, g);
+  el('circle', { cx:x + r * .35, cy:y + r * .42, r:r * .12, fill:'#fff', opacity:.18 }, g);
+  bulb.dataset.color = color;
+  return bulb;
+}
 const STRIP = 'M506 104 Q700 82 894 104';
 const SL = el('g', { class:'ctl', id:'shiftlights' }, DSP);
-el('path', { d:STRIP, fill:'none', stroke:'#000', 'stroke-width':22, 'stroke-linecap':'round', filter:'url(#soft)' }, SL);
-el('path', { d:STRIP, fill:'none', stroke:'#0a0a0b', 'stroke-width':18, 'stroke-linecap':'round' }, SL);
-el('path', { d:STRIP, fill:'none', stroke:'transparent', 'stroke-width':34, 'stroke-linecap':'round' }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'#000', 'stroke-width':30, 'stroke-linecap':'round', filter:'url(#soft)' }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'#0b0b0c', 'stroke-width':27, 'stroke-linecap':'round' }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'#000', 'stroke-width':20, 'stroke-linecap':'round', opacity:.7 }, SL);
+el('path', { d:STRIP, fill:'none', stroke:'transparent', 'stroke-width':40, 'stroke-linecap':'round' }, SL);
 const LED_COLORS = [...Array(5).fill('#2ee66b'), ...Array(5).fill('#ff3b2f'), ...Array(5).fill('#4a6bff')];
 const qb = (t, a, c, b) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * b;
-const leds = LED_COLORS.map((c, i) => {
-  const t = i / 14;
-  return el('circle', { cx:qb(t, 506, 700, 894), cy:qb(t, 104, 82, 104), r:6, fill:'#161616', stroke:'#000', 'stroke-width':1, 'data-color':c }, SL);
-});
+const leds = LED_COLORS.map((c, i) => { const t = i / 14; return makeLed(SL, qb(t, 506, 700, 894), qb(t, 104, 82, 104), 7.6, c); });
 const sideLeds = [];
-[['M447 140 L443 196', [[447,140],[445,168],[443,196]]]].forEach(([d, pts]) => {
-  ['', MIRROR].forEach(t => {
-    el('path', { d, fill:'none', stroke:'#000', 'stroke-width':20, 'stroke-linecap':'round', transform:t, filter:'url(#soft)' }, DSP);
-    el('path', { d, fill:'none', stroke:'#0a0a0b', 'stroke-width':16, 'stroke-linecap':'round', transform:t }, DSP);
-  });
-  pts.forEach(([x, y]) => [x, mx(x)].forEach(px => sideLeds.push(el('circle', { cx:px, cy:y, r:5, fill:'#161616', stroke:'#000', 'data-color':'#f4f4f4' }, DSP))));
+const SIDE = [[444,136],[442,164],[440,192]];
+['', MIRROR].forEach(t => {
+  const d = 'M444 136 L440 192';
+  el('path', { d, fill:'none', stroke:'#000', 'stroke-width':29, 'stroke-linecap':'round', transform:t, filter:'url(#soft)' }, DSP);
+  el('path', { d, fill:'none', stroke:'#0b0b0c', 'stroke-width':26, 'stroke-linecap':'round', transform:t }, DSP);
+  el('path', { d, fill:'none', stroke:'#000', 'stroke-width':19, 'stroke-linecap':'round', opacity:.7, transform:t }, DSP);
 });
+SIDE.forEach(([x, y]) => [x, mx(x)].forEach(px => sideLeds.push(makeLed(DSP, px, y, 7, '#f4f4f4'))));
 function lightLed(l, on, flash) {
-  l.setAttribute('fill', on ? l.dataset.color : '#161616');
+  l.setAttribute('fill', `url(#${ledGrad(l.dataset.color, on)})`);
   on ? l.setAttribute('filter', 'url(#glow)') : l.removeAttribute('filter');
   l.classList.toggle('blink', !!(on && flash));
 }
@@ -387,14 +413,14 @@ const BTN_L = [
   { id:'DRS',   x:250, y:150, c:'#16c454', t:'#03220d', fs:13 },
   { id:'+10',   x:320, y:172, c:'#7b3fe4', t:'#fff',    fs:14 },
   { id:'N',     x:388, y:212, c:'#ffb000', t:'#241600', fs:20 },
-  { id:'BOX',   x:430, y:398, c:'#ff7a00', t:'#2a1200', fs:12 },
-  { id:'RADIO', x:430, y:498, c:'#1e6bff', t:'#fff',    fs:9 },
+  { id:'BOX',   x:424, y:398, c:'#ff7a00', t:'#2a1200', fs:12 },
+  { id:'RADIO', x:434, y:505, c:'#1e6bff', t:'#fff',    fs:9 },
   { id:'BB−',   x:432, y:602, c:'#26292e', t:'#e8e8e8', fs:13 },
 ];
 const BTN_R = [
   { id:'OT',    c:'#e10600', t:'#fff',    fs:16 },
   { id:'+1',    c:'#7b3fe4', t:'#fff',    fs:15 },
-  { id:'PL',    c:'#4fc3ff', t:'#03202e', fs:16 },
+  { id:'PL',    c:'#ffd60a', t:'#231d00', fs:16 },
   { id:'MARK',  c:'#d6d8db', t:'#222',    fs:10 },
   { id:'ACK',   c:'#14b87a', t:'#00170e', fs:12 },
   { id:'BB+',   c:'#26292e', t:'#e8e8e8', fs:13 },
@@ -403,33 +429,33 @@ const BTN_R = [
   const g = el('g', { class:'ctl btn', 'data-id':b.id }, $('buttons'));
   const shade = k => '#' + b.c.match(/\w\w/g).map(h => Math.round(parseInt(h, 16) * k).toString(16).padStart(2, '0')).join('');
   // metal bezel + dark recess
-  el('circle', { cx:b.x, cy:b.y + 2, r:29, fill:'#000', filter:'url(#soft)' }, g);
-  el('circle', { cx:b.x, cy:b.y, r:28.5, fill:'url(#bezelRing)' }, g);
-  el('circle', { cx:b.x, cy:b.y, r:25.5, fill:'#020202' }, g);
+  el('circle', { cx:b.x, cy:b.y + 2, r:32, fill:'#000', filter:'url(#soft)' }, g);
+  el('circle', { cx:b.x, cy:b.y, r:31.4, fill:'url(#bezelRing)' }, g);
+  el('circle', { cx:b.x, cy:b.y, r:28, fill:'#020202' }, g);
   // cast shadow + extruded side wall (stays put when pressed)
-  el('circle', { class:'bshadow', cx:b.x + 2, cy:b.y + 5, r:21, fill:'#000', opacity:.8, filter:'url(#blur4)' }, g);
-  [3, 2, 1, 0].forEach(o => el('circle', { cx:b.x, cy:b.y - 2 + o + 1, r:21, fill:shade(.38 + (3 - o) * .07) }, g));
+  el('circle', { class:'bshadow', cx:b.x + 2, cy:b.y + 5.5, r:23.1, fill:'#000', opacity:.8, filter:'url(#blur4)' }, g);
+  [3, 2, 1, 0].forEach(o => el('circle', { cx:b.x, cy:b.y - 2 + o + 1, r:23.1, fill:shade(.38 + (3 - o) * .07) }, g));
   // cap face (moves down when pressed)
   const cap = el('g', { class:'cap' }, g);
-  el('circle', { cx:b.x, cy:b.y - 2, r:21, fill:b.c }, cap);
-  el('circle', { cx:b.x, cy:b.y - 2, r:21, fill:'url(#knobLight)' }, cap);
-  el('circle', { cx:b.x, cy:b.y - 2, r:20.2, fill:'none', stroke:'url(#bevel)', 'stroke-width':1.6 }, cap);
-  el('text', { x:b.x, y:b.y - .4, class:'lbl', fill:'#000', 'fill-opacity':.25, 'font-size':b.fs }, cap).textContent = b.id;
-  el('text', { x:b.x, y:b.y - 1, class:'lbl', fill:b.t, 'font-size':b.fs }, cap).textContent = b.id;
+  el('circle', { cx:b.x, cy:b.y - 2, r:23.1, fill:b.c }, cap);
+  el('circle', { cx:b.x, cy:b.y - 2, r:23.1, fill:'url(#knobLight)' }, cap);
+  el('circle', { cx:b.x, cy:b.y - 2, r:22.2, fill:'none', stroke:'url(#bevel)', 'stroke-width':1.6 }, cap);
+  el('text', { x:b.x, y:b.y - .4, class:'lbl', fill:'#000', 'fill-opacity':.25, 'font-size':b.fs * 1.1 }, cap).textContent = b.id;
+  el('text', { x:b.x, y:b.y - 1, class:'lbl', fill:b.t, 'font-size':b.fs * 1.1 }, cap).textContent = b.id;
   bindPress(g, () => press(b.id));
 });
 
 /* ================= Thumb rollers: knurled anodised drums in carbon slots ================= */
 const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 [
-  { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[149.5, 263, 28] },
-  { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(149.5), 263, -28] },
-  { id:'MGU',   x:368, y:318, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[368, 376, 0], tag:true },
-  { id:'BBAL',  x:mx(368), y:318, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(368), 376, 0], tag:true },
-  { id:'MID',   x:368, y:455, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[368, 513, 0], tag:true },
-  { id:'EB',    x:mx(368), y:455, a:0, c:[42,124,70], ink:'#f1f1f1', v:9, lab:[mx(368), 513, 0], tag:true },
+  { id:'ENTRY', x:165, y:234, a:-62, c:[170,36,42],  ink:'#f1f1f1', v:5, lab:[148.3, 265.5, 28] },
+  { id:'HISPD', x:mx(165), y:234, a:62, c:[38,88,170], ink:'#f1f1f1', v:9, lab:[mx(148.3), 265.5, -28] },
+  { id:'MGU',   x:368, y:318, a:0, c:[190,146,52],  ink:'#141008', v:2, lab:[415, 318, -90], tag:true },
+  { id:'BBAL',  x:mx(368), y:318, a:0, c:[190,146,52], ink:'#141008', v:2, lab:[mx(415), 318, 90], tag:true },
+  { id:'MID',   x:372, y:470, a:0, c:[170,174,180], ink:'#121212', v:5, lab:[372, 534, 0], tag:true },
+  { id:'EB',    x:mx(372), y:470, a:0, c:[42,124,70], ink:'#f1f1f1', v:9, lab:[mx(372), 534, 0], tag:true },
 ].forEach(r => {
-  const N = 12, w = 28, h = 74, R = h / 2, STEP = 27, KB = 6;     // KB = knurled band width
+  const N = 12, w = 31, h = 81, R = h / 2, STEP = 25, KB = 6.5;     // KB = knurled band width
   const g = el('g', { class:'ctl roller', 'data-id':r.id }, $('rollers'));
   const L = el('g', { transform:`rotate(${r.a} ${r.x} ${r.y})` }, g);
   const x0 = r.x - w / 2, y0 = r.y - h / 2;
@@ -447,7 +473,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
   // slot lip casting a shadow onto the drum
   el('rect', { x:x0 - 2, y:y0 - 2, width:w + 4, height:h + 4, rx:4, fill:'none', stroke:'#000', 'stroke-width':3.5, opacity:.85 }, L);
   const [lx, ly, la] = r.lab;
-  if (r.tag) sticker(g, lx, ly, 40, 15, '#101012', la);
+  if (r.tag) sticker(g, lx, ly, 42, 16, '#101012', la);
   el('text', { x:lx, y:ly, class:'print', 'font-size':9.5, transform:`rotate(${la} ${lx} ${ly})` }, g).textContent = r.id;
 
   let pos = r.v, anim = 0;
@@ -469,7 +495,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
       const ang = (val - pos) * STEP; if (Math.abs(ang) > 84) continue;
       const c = Math.cos(rad(ang)), y = r.y - R * Math.sin(rad(ang));
       const tr = `translate(${r.x} ${y}) scale(1 ${c.toFixed(3)})` + (r.a ? ' rotate(90)' : '');
-      el('text', { x:0, y:0, transform:tr, class:'num roll', 'font-size':14, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
+      el('text', { x:0, y:0, transform:tr, class:'num roll', 'font-size':15, fill:r.ink, 'fill-opacity':(.25 + .75 * c).toFixed(2) }, ink).textContent = val + 1;
     }
   };
   const animateTo = target => {
@@ -516,7 +542,7 @@ const TAG_COLS = ['#e8123c','#1f6fe0','#7b3fe4','#14b87a','#ffb000','#ff7a00'];
   { id:'MULTI', x:CX,  y:560, c:'#e8123c', ring:['#e8123c','#ffffff'], v:0, funcs:true },
   { id:'PWR',   x:870, y:562, c:'#19c3d6', ring:['#19c3d6','#ffffff','#7b3fe4','#ffffff'], v:0, tag:['PWR','#19c3d6','#002226'] },
 ].forEach(d => {
-  const N = 16, r = 33, step = 360 / N, R1 = r + 6, R2 = r + 25;
+  const N = 16, r = 36, step = 360 / N, R1 = r + 6, R2 = r + 26;
   const g = el('g', { class:'ctl rot', 'data-id':d.id }, $('rotaries'));
   el('circle', { cx:d.x, cy:d.y + 3, r:R2 + 7, fill:'#000', filter:'url(#soft)' }, g);
   el('circle', { cx:d.x, cy:d.y, r:R2 + 6, fill:'url(#bezelRing)' }, g);
