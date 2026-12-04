@@ -7,16 +7,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="F1 Wheel">
-<meta name="theme-color" content="#050505">
+<meta name="theme-color" content="#000000">
 <title>F1 Wheel Sim</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; height:100%; overflow:hidden; background:radial-gradient(ellipse at 50% 45%, #24272d, #060607 70%); }
+  html,body { margin:0; height:100%; overflow:hidden; background:#000; }
+  body { height:100dvh; }
   body { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
          font-family:-apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; }
-  svg#wheel { position:fixed; inset:0; width:100vw; height:100vh; display:block;
+  svg#wheel { position:fixed; inset:0; width:100%; height:100%; display:block;
               padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .ctl { cursor:pointer; }
   .btn .cap { transition:transform .06s ease, filter .06s ease; transform-box:fill-box; transform-origin:center; }
@@ -42,9 +43,9 @@
     <linearGradient id="towH" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#151618"/><stop offset=".5" stop-color="#1c1d20"/><stop offset="1" stop-color="#151618"/>
     </linearGradient>
-    <pattern id="carbon" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="12" height="12" fill="url(#towV)"/><rect x="12" width="12" height="12" fill="url(#towH)"/>
-      <rect y="12" width="12" height="12" fill="url(#towH)"/><rect x="12" y="12" width="12" height="12" fill="url(#towV)"/>
+    <pattern id="carbon" width="26.4" height="26.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="13.2" height="13.2" fill="url(#towV)"/><rect x="13.2" width="13.2" height="13.2" fill="url(#towH)"/>
+      <rect y="13.2" width="13.2" height="13.2" fill="url(#towH)"/><rect x="13.2" y="13.2" width="13.2" height="13.2" fill="url(#towV)"/>
     </pattern>
     <linearGradient id="towV2" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#131416"/><stop offset=".5" stop-color="#1b1c1f"/><stop offset="1" stop-color="#131416"/>
@@ -52,24 +53,23 @@
     <linearGradient id="towH2" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#0d0d0f"/><stop offset=".5" stop-color="#131416"/><stop offset="1" stop-color="#0d0d0f"/>
     </linearGradient>
-    <pattern id="carbon2" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-      <rect width="10" height="10" fill="url(#towV2)"/><rect x="10" width="10" height="10" fill="url(#towH2)"/>
-      <rect y="10" width="10" height="10" fill="url(#towH2)"/><rect x="10" y="10" width="10" height="10" fill="url(#towV2)"/>
+    <pattern id="carbon2" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="11" height="11" fill="url(#towV2)"/><rect x="11" width="11" height="11" fill="url(#towH2)"/>
+      <rect y="11" width="11" height="11" fill="url(#towH2)"/><rect x="11" y="11" width="11" height="11" fill="url(#towV2)"/>
     </pattern>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".06"/>
-      <stop offset=".3" stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".8" stop-color="#000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".2"/>
+      <stop offset="0" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".85" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".12"/>
     </linearGradient>
     <radialGradient id="gloss" cx=".5" cy=".05" r=".6">
-      <stop offset="0" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="podSheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".02"/>
       <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".1"/>
     </linearGradient>
     <linearGradient id="rubberL" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#050505"/><stop offset=".32" stop-color="#29292b"/>
@@ -122,6 +122,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
+const APP_V = 'v1.05';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -203,8 +204,8 @@ el('path', { d:'M450 492 C520 478 880 478 950 492 C990 502 985 560 960 600 C930 
 
 /* ================= Grips (rubber) ================= */
 const GRIP = 'M70 300 C68 255 98 222 140 218 C182 214 214 230 226 262 C234 288 226 312 216 330 L212 470 C210 550 202 620 192 665 C184 700 162 716 135 716 C100 716 74 696 68 656 L56 500 C52 420 64 350 70 300 Z';
-el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#000', 'stroke-width':2 }, $('grips'));
-el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#000', 'stroke-width':2, transform:MIRROR }, $('grips'));
+el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#26272a', 'stroke-width':1.5 }, $('grips'));
+el('path', { d:GRIP, fill:'#0a0a0b', stroke:'#26272a', 'stroke-width':1.5, transform:MIRROR }, $('grips'));
 
 
 /* ================= Carbon pods behind top button clusters ================= */
@@ -220,7 +221,7 @@ const D = $('decor');
   el('circle', { cx:x, cy:y, r:6.5, fill:'#6b6e73', stroke:'#1a1a1a', 'stroke-width':2 }, D);
   el('path', { d:`M${x-3.5} ${y} h7 M${x} ${y-3.5} v7`, stroke:'#2a2a2a', 'stroke-width':1.6 }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.04';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.05';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -440,7 +441,30 @@ function press(id) {
     case '+10': s.page = (s.page + Wheel.pages.length - 1) % Wheel.pages.length; break;
   }
   Wheel.emit('press', id);
+  if (id === 'CLUTCH_R') { updateApp(); return; }
   log(id);
+}
+
+/* Right clutch paddle doubles as a hidden "update app" button */
+async function updateApp() {
+  const msg = t => log(t);
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) { msg('RELOADING…'); location.reload(); return; }
+  if (!navigator.onLine) { msg('OFFLINE — NO UPDATE'); return; }
+  msg('CHECKING…');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { location.reload(); return; }
+    await reg.update();
+    const nw = reg.installing || reg.waiting;
+    if (nw) {
+      msg('UPDATING…');
+      if (reg.waiting) reg.waiting.postMessage('skipWaiting');
+      nw.addEventListener('statechange', () => { if (nw.state === 'activated') location.reload(); });
+      setTimeout(() => location.reload(), 8000);
+    } else {
+      msg(`UP TO DATE ✓ ${APP_V}`);
+    }
+  } catch (e) { msg('UPDATE CHECK FAILED'); }
 }
 
 /* ================= Screen (preview) ================= */
