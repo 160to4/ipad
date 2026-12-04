@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.17';
+const APP_V = 'v1.18';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.17';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.18';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -738,12 +738,17 @@ Object.assign(Wheel.state, {
   tyres:  { FL:96, FR:99, RL:92, RR:94 },      // °C
   brakes: { FL:320, FR:320, RL:290, RR:290 },  // °C
   rpm: 0,
+  engT: 92, engHot: false,                      // engine temp °C, overheat flag
   overlay: null,                                // { kind:'val', key:'bbal'|'strat', phase:'title'|'value', until } | { kind:'pit', until }
 });
 const REV = 12000, VMAX = 330;
 const GEAR_VMAX = { 1:100, 2:135, 3:165, 4:195, 5:225, 6:255, 7:290, 8:335 };
 const GEAR_ACC  = { 1:34, 2:29, 3:25, 4:21, 5:17, 6:13, 7:10, 8:8 };   // kph per second at good revs
 const sim = { phase:'accel', t:0, braking:false };
+// power output factor: PWR 1 → 0.90 … PWR 16 → 1.10, OT +12 %
+const powerFactor = () => (.9 + Wheel.state.rot.PWR / 15 * .2) * (Wheel.state.overtake ? 1.12 : 1);
+// acceleration multiplier: power, OT, DRS (less drag), and a derate if the engine is overheating
+const accelMult = () => powerFactor() * (Wheel.state.drs ? 1.06 : 1) * (Wheel.state.engHot ? .7 : 1);
 // STRAT 10: race-start practice
 const race = { phase:'idle', t:0, lights:0, outAt:0, tOut:0, out:false, reaction:null, best:null, jump:false };
 const raceMode = () => Wheel.state.rot.STRAT === 9;
@@ -776,6 +781,7 @@ setInterval(() => {
   sim.braking = false;
   let deploying = false;
   const prevSpeed = s.speed;
+  let throttle = .05;
   if (raceMode()) {
     /* -- STRAT 10 race start: hold left clutch → revs hunt 11–12k, 5 reds light 1 s apart → release on the 5th → auto-shift launch to VMAX → brake to 60 -- */
     if (race.phase === 'idle') {
@@ -787,6 +793,7 @@ setInterval(() => {
     } else if (race.phase === 'arming') {
       race.t += dt;
       // launch-control rev hunt: a slow surge plus a little fast jitter, held between 11 000 and 12 000
+      throttle = .35;
       s.rpm = Math.max(11000, Math.min(12000, 11500 + 330 * Math.sin(race.t * 7.3) + 140 * Math.sin(race.t * 23.1) + (Math.random() - .5) * 160));
       // 5 reds come on 1 s apart, then after a random 0.2–3 s hold they all go out together
       if (!race.out) {
@@ -795,11 +802,11 @@ setInterval(() => {
         if (race.lights === 5 && performance.now() >= race.outAt) { race.out = true; race.lights = 0; race.tOut = race.outAt; s.lastEvent = 'LIGHTS OUT'; }
       }
     } else if (race.phase === 'launch') {
-      race.t += dt;
+      race.t += dt; throttle = 1;
       let g = +s.gear || 1;
       if (s.speed / GEAR_VMAX[g] * REV > 11700 && g < 8) { g++; s.gear = String(g); }       // auto upshift
       const drag = 1 - .55 * Math.pow(s.speed / (VMAX + 15), 3);
-      s.speed = Math.min(GEAR_VMAX[g], VMAX, s.speed + GEAR_ACC[g] * drag * (s.overtake ? 1.3 : 1) * dt);
+      s.speed = Math.min(GEAR_VMAX[g], VMAX, s.speed + GEAR_ACC[g] * drag * accelMult() * dt);
       s.rpm = Math.max(race.t < 1.2 ? 9500 : 0, s.speed / GEAR_VMAX[g] * REV);           // clutch slip off the line
       deploying = true;
       if (s.speed >= VMAX - .5) { race.phase = 'brake'; s.lastEvent = 'BRAKE'; }
@@ -809,7 +816,7 @@ setInterval(() => {
       s.rpm = s.speed / GEAR_VMAX[+s.gear] * REV;
       if (s.speed <= 60) { race.phase = 'roll'; race.t = 0; }
     } else if (race.phase === 'roll') {
-      race.t += dt; s.speed = 60; s.gear = String(pickGear(60)); s.rpm = 60 / GEAR_VMAX[+s.gear] * REV;
+      race.t += dt; throttle = .25; s.speed = 60; s.gear = String(pickGear(60)); s.rpm = 60 / GEAR_VMAX[+s.gear] * REV;
       if (race.t > 2) { race.phase = 'idle'; s.gear = 'N'; s.lastEvent = 'HOLD LEFT CLUTCH TO START'; }
     }
     dirty = true;
@@ -817,19 +824,20 @@ setInterval(() => {
     const g = +s.gear, gv = GEAR_VMAX[g];
     const rpm = s.speed / gv * REV;
     if (sim.phase === 'accel') {
+      throttle = 1;
       const bog = g > 1 && rpm < REV * .38 ? .22 : 1;                       // wrong (too high) gear: no pull
       const drag = 1 - .55 * Math.pow(s.speed / (VMAX + 15), 3);
-      s.speed = Math.min(gv, VMAX, s.speed + GEAR_ACC[g] * bog * drag * (s.overtake ? 1.3 : 1) * dt);
+      s.speed = Math.min(gv, VMAX, s.speed + GEAR_ACC[g] * bog * drag * accelMult() * dt);
       deploying = true;
       if (s.speed >= VMAX - .5) { sim.phase = 'hold'; sim.t = 0; s.lastEvent = 'MAX SPEED'; }
     } else if (sim.phase === 'hold') {
-      s.speed = Math.min(VMAX, gv); sim.t += dt;
+      s.speed = Math.min(VMAX, gv); sim.t += dt; throttle = 1;
       if (sim.t >= 10) { sim.phase = 'brake'; s.lastEvent = 'BRAKING'; }
     } else if (sim.phase === 'brake') {
       s.speed = Math.max(60, s.speed - 150 * dt); sim.braking = true;
       if (s.speed <= 60) { sim.phase = 'slow'; sim.t = 0; }
     } else if (sim.phase === 'slow') {
-      s.speed = Math.min(60, gv); sim.t += dt;
+      s.speed = Math.min(60, gv); sim.t += dt; throttle = .25;
       if (sim.t >= 5) { sim.phase = 'accel'; s.lastEvent = 'GO'; }
     }
     s.rpm = Math.min(REV, s.speed / gv * REV);
@@ -842,6 +850,17 @@ setInterval(() => {
   /* -- pit limiter: 80 kph cap (and the revs that go with it) -- */
   if (s.pitLimiter && s.speed > PIT_KPH) s.speed = Math.max(PIT_KPH, Math.min(s.speed, prevSpeed - 90 * dt));
   if (s.pitLimiter && /^[1-8]$/.test(s.gear)) s.rpm = Math.min(s.rpm, PIT_KPH / GEAR_VMAX[+s.gear] * REV);
+
+  /* -- engine temp: heads toward a level set by power output; >140 °C = overheat (power derated until < 132 °C) -- */
+  {
+    const P = throttle * Math.max(.15, s.rpm / REV) * powerFactor();
+    const target = 85 + 55 * P;
+    const before = Math.round(s.engT);
+    s.engT += (target - s.engT) * (target > s.engT ? .06 : .09) * dt;
+    if (!s.engHot && s.engT >= 140) { s.engHot = true; s.lastEvent = 'ENGINE OVERHEAT — POWER REDUCED'; }
+    if (s.engHot && s.engT < 132) { s.engHot = false; s.lastEvent = 'ENGINE TEMP OK'; }
+    if (Math.round(s.engT) !== before) dirty = true;
+  }
 
   /* -- brakes heat under braking, cool with airflow -- */
   const fb = s.bb / 56;                                                 // more front bias = hotter fronts
@@ -933,6 +952,8 @@ function renderScreen() {
   rule(X1, Y0, X1, YB); rule(X2, Y0, X2, YB);
   rule(X0, YM, X1, YM); rule(X2, YM, X3, YM);
   rule(X0, YB, X3, YB);
+  const YG = 330;                                          // gear cell / RPM+ENG box split
+  rule(X1, YG, X2, YG); rule(GX, YG, GX, YB);
   const cell = (cx, top, label, value, size, color = '#fff') => {
     txt(cx, top + 20, label, 12, '#9a9a9a');
     txt(cx, top + 70, value, size, color);
@@ -959,16 +980,22 @@ function renderScreen() {
   quad(cl, YM, 'TYRES °C', s.tyres, tyreCol, 19);
   quad(cr, YM, 'BRAKES °C', s.brakes, brakeCol, 16);
   if (s.pitLimiter) {
-    if (flashOn) [[Y0 + 10, Y0 + 44], [YB - 44, YB - 10]].forEach(([t, b2]) => {
+    if (flashOn) [[Y0 + 8, Y0 + 40], [YG - 38, YG - 6]].forEach(([t, b2]) => {
       el('rect', { x:X1 + 12, y:t, width:X2 - X1 - 24, height:b2 - t, rx:3, fill:AMBER }, scr);
       txt(GX, (t + b2) / 2 + 1, 'PIT LIM', 22, '#000', 'middle', 800);
     });
   } else {
     txt(GX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
-    if (s.overtake && flashOn) txt(GX, 382, 'OVERTAKE', 14, '#5dff8f');
-    else if (simActive()) txt(GX, 382, `${Math.round(s.rpm)} RPM`, 13, '#9a9a9a');
+    if (s.overtake && flashOn) txt(GX, YG - 16, 'OVERTAKE', 13, '#5dff8f');
   }
-  txt(GX, 282, s.gear, 140, s.pitLimiter ? AMBER : s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
+  // RPM | ENGINE TEMP
+  const eT = Math.round(s.engT);
+  const engCol = s.engHot ? (flashOn ? '#ff3b2f' : '#5a1410') : eT >= 130 ? '#ffb000' : '#fff';
+  txt((X1 + GX) / 2, YG + 16, 'RPM', 11, '#9a9a9a');
+  txt((X1 + GX) / 2, YG + 46, Math.round(s.rpm / 10) * 10, 24, s.rpm >= REV * .97 ? '#4a6bff' : '#fff');
+  txt((GX + X2) / 2, YG + 16, 'ENG °C', 11, '#9a9a9a');
+  txt((GX + X2) / 2, YG + 46, eT, 24, engCol);
+  txt(GX, 246, s.gear, 118, s.pitLimiter ? AMBER : s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
   txt((X0 + X3) / 2, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
 }
 // DRS open = first two (green) shift lights on
