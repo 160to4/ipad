@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.16';
+const APP_V = 'v1.17';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.16';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.17';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -745,7 +745,7 @@ const GEAR_VMAX = { 1:100, 2:135, 3:165, 4:195, 5:225, 6:255, 7:290, 8:335 };
 const GEAR_ACC  = { 1:34, 2:29, 3:25, 4:21, 5:17, 6:13, 7:10, 8:8 };   // kph per second at good revs
 const sim = { phase:'accel', t:0, braking:false };
 // STRAT 10: race-start practice
-const race = { phase:'idle', t:0, lights:0, t5:0, reaction:null, best:null, jump:false };
+const race = { phase:'idle', t:0, lights:0, outAt:0, tOut:0, out:false, reaction:null, best:null, jump:false };
 const raceMode = () => Wheel.state.rot.STRAT === 9;
 const PIT_KPH = 80;
 Wheel.state.clutchL = false;
@@ -753,13 +753,13 @@ Wheel.on('release', id => {
   if (id !== 'CLUTCH_L') return;
   const s = Wheel.state; s.clutchL = false;
   if (!raceMode() || race.phase !== 'arming') return;
-  if (race.lights < 5) {                                   // let go before the 5th light
-    race.phase = 'idle'; race.lights = 0; race.jump = true; race.reaction = null;
+  if (!race.out) {                                         // let go before the lights went out
+    race.phase = 'idle'; race.lights = 0; race.out = false; race.jump = true; race.reaction = null;
     s.lastEvent = 'JUMP START';
   } else {
-    race.reaction = (performance.now() - race.t5) / 1000; race.jump = false;
+    race.reaction = (performance.now() - race.tOut) / 1000; race.jump = false;
     if (race.best === null || race.reaction < race.best) race.best = race.reaction;
-    race.phase = 'launch'; race.t = 0; race.lights = 0;
+    race.phase = 'launch'; race.t = 0; race.lights = 0; race.out = false;
     s.lastEvent = `REACTION ${race.reaction.toFixed(3)} s`;
   }
   renderScreen(); renderLeds();
@@ -782,14 +782,18 @@ setInterval(() => {
       s.speed = Math.max(0, s.speed - 60 * dt); s.rpm = s.speed > 0 ? s.rpm : 0;
       if (s.clutchL && s.speed === 0) {
         if (!/^[1-8]$/.test(s.gear) || s.gear !== '1') s.gear = '1';
-        race.phase = 'arming'; race.t = 0; race.lights = 0; race.jump = false; s.lastEvent = 'LIGHTS…';
+        race.phase = 'arming'; race.t = 0; race.lights = 0; race.out = false; race.jump = false; s.lastEvent = 'LIGHTS…';
       }
     } else if (race.phase === 'arming') {
       race.t += dt;
       // launch-control rev hunt: a slow surge plus a little fast jitter, held between 11 000 and 12 000
       s.rpm = Math.max(11000, Math.min(12000, 11500 + 330 * Math.sin(race.t * 7.3) + 140 * Math.sin(race.t * 23.1) + (Math.random() - .5) * 160));
-      const lit = Math.min(5, Math.floor(race.t / 1.0));
-      if (lit !== race.lights) { race.lights = lit; if (lit === 5) race.t5 = performance.now(); }
+      // 5 reds come on 1 s apart, then after a random 0.2–3 s hold they all go out together
+      if (!race.out) {
+        const lit = Math.min(5, Math.floor(race.t / 1.0));
+        if (lit !== race.lights) { race.lights = lit; if (lit === 5) race.outAt = performance.now() + 200 + Math.random() * 2800; }
+        if (race.lights === 5 && performance.now() >= race.outAt) { race.out = true; race.lights = 0; race.tOut = race.outAt; s.lastEvent = 'LIGHTS OUT'; }
+      }
     } else if (race.phase === 'launch') {
       race.t += dt;
       let g = +s.gear || 1;
