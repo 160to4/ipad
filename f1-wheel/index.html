@@ -21,7 +21,8 @@
               padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .ctl { cursor:pointer; }
   .btn .cap { transition:transform .06s ease, filter .06s ease; transform-box:fill-box; transform-origin:center; }
-  .btn.down .cap { transform:scale(.88); filter:brightness(1.4); }
+  .btn.down .cap { transform:translateY(3px); filter:brightness(1.25); }
+  .btn.down .bshadow { opacity:.35; }
   .paddle.down .pad { filter:brightness(1.9); }
   .roller.down .drum { filter:brightness(1.35); }
   .rot.down .knob { filter:brightness(1.2); }
@@ -137,13 +138,13 @@
     <filter id="blur4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5"/></filter>
     <!-- rubber grips -->
     <linearGradient id="gripShade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset=".2" stop-color="#fff" stop-opacity=".03"/>
-      <stop offset=".42" stop-color="#fff" stop-opacity=".06"/><stop offset=".72" stop-color="#000" stop-opacity=".15"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".7"/>
+      <stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".2" stop-color="#fff" stop-opacity=".01"/>
+      <stop offset=".42" stop-color="#fff" stop-opacity=".025"/><stop offset=".72" stop-color="#000" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".3"/>
     </linearGradient>
     <linearGradient id="gripTopBot" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".04"/><stop offset=".15" stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".88" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".015"/><stop offset=".15" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/>
     </linearGradient>
     <filter id="rubber" x="-5%" y="-5%" width="110%" height="110%">
       <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/>
@@ -169,7 +170,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.06';
+const APP_V = 'v1.07';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -213,8 +214,8 @@ function bindPress(g, onDown) {
 const START = [CX, 62];
 const HALF = [
   ['L', 330,62],                       // flat top
-  ['C', 196,62, 90,98, 74,215],       // corner rounds down and in
-  ['C', 88,300, 98,400, 112,470],      // (under grip)
+  ['C', 200,62, 96,225, 78,300],      // corner flows straight into the grip's outer edge       // corner rounds down and in
+  ['C', 72,330, 92,420, 112,470],      // (under grip)
   ['C', 125,495, 170,505, 215,500],    // emerges at grip inner edge
   ['C', 280,494, 332,520, 362,560],    // lower flank
   ['C', 396,610, 452,656, 542,668],    // belly sweep
@@ -272,7 +273,7 @@ const D = $('decor');
   el('circle', { cx:x, cy:y, r:6.5, fill:'#6b6e73', stroke:'#1a1a1a', 'stroke-width':2 }, D);
   el('path', { d:`M${x-3.5} ${y} h7 M${x} ${y-3.5} v7`, stroke:'#2a2a2a', 'stroke-width':1.6 }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.06';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.07';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -362,12 +363,21 @@ const BTN_R = [
 ].map((b, i) => ({ ...b, x:mx(BTN_L[i].x), y:BTN_L[i].y }));
 [...BTN_L, ...BTN_R].forEach(b => {
   const g = el('g', { class:'ctl btn', 'data-id':b.id }, $('buttons'));
-  el('circle', { cx:b.x, cy:b.y, r:28, fill:'#070708', stroke:'#2e2e30', 'stroke-width':1.2, filter:'url(#soft)' }, g);
-  el('circle', { cx:b.x, cy:b.y, r:25.5, fill:'none', stroke:'#000', 'stroke-width':2 }, g);
+  const shade = k => '#' + b.c.match(/\w\w/g).map(h => Math.round(parseInt(h, 16) * k).toString(16).padStart(2, '0')).join('');
+  // metal bezel + dark recess
+  el('circle', { cx:b.x, cy:b.y + 2, r:29, fill:'#000', filter:'url(#soft)' }, g);
+  el('circle', { cx:b.x, cy:b.y, r:28.5, fill:'url(#bezelRing)' }, g);
+  el('circle', { cx:b.x, cy:b.y, r:25.5, fill:'#020202' }, g);
+  // cast shadow + extruded side wall (stays put when pressed)
+  el('circle', { class:'bshadow', cx:b.x + 2, cy:b.y + 5, r:21, fill:'#000', opacity:.8, filter:'url(#blur4)' }, g);
+  [3, 2, 1, 0].forEach(o => el('circle', { cx:b.x, cy:b.y - 2 + o + 1, r:21, fill:shade(.38 + (3 - o) * .07) }, g));
+  // cap face (moves down when pressed)
   const cap = el('g', { class:'cap' }, g);
-  el('circle', { cx:b.x, cy:b.y, r:22, fill:b.c }, cap);
-  el('circle', { cx:b.x, cy:b.y, r:22, fill:'url(#capShine)' }, cap);
-  el('text', { x:b.x, y:b.y + 1, class:'lbl', fill:b.t, 'font-size':b.fs }, cap).textContent = b.id;
+  el('circle', { cx:b.x, cy:b.y - 2, r:21, fill:b.c }, cap);
+  el('circle', { cx:b.x, cy:b.y - 2, r:21, fill:'url(#knobLight)' }, cap);
+  el('circle', { cx:b.x, cy:b.y - 2, r:20.2, fill:'none', stroke:'url(#bevel)', 'stroke-width':1.6 }, cap);
+  el('text', { x:b.x, y:b.y - .4, class:'lbl', fill:'#000', 'fill-opacity':.25, 'font-size':b.fs }, cap).textContent = b.id;
+  el('text', { x:b.x, y:b.y - 1, class:'lbl', fill:b.t, 'font-size':b.fs }, cap).textContent = b.id;
   bindPress(g, () => press(b.id));
 });
 
