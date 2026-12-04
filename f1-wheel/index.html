@@ -185,7 +185,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.13';
+const APP_V = 'v1.14';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +324,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.13';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.14';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -544,7 +544,7 @@ const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round
       if (nb < 50 || nb > 65) return;
       st.bb = nb; Wheel.state.roll[r.id] += dir; animateTo(Wheel.state.roll[r.id]);
       Wheel.emit('roller', { id:r.id, value:nb });
-      showBBal(); log(`BBAL ${nb.toFixed(1)}`);
+      showValue('bbal'); log(`BBAL ${nb.toFixed(1)}`);
       return;
     }
     const nv = Math.max(0, Math.min(N - 1, Wheel.state.roll[r.id] + dir));
@@ -669,6 +669,7 @@ function fluted(cx, cy, r, n, depth, rot = 0) {
     const p = toLocal(e, svg);
     const nv = (Wheel.state.rot[d.id] + (p.x < d.x ? -1 : 1) + N) % N;
     Wheel.state.rot[d.id] = nv; spinTo(nv * step);
+    if (d.id === 'STRAT') showValue('strat');
     Wheel.emit('rotary', { id:d.id, value:nv + 1, func: d.funcs ? MULTI_FUNCS[nv] : undefined });
     log(d.funcs ? `MULTI ${nv + 1} ${MULTI_FUNCS[nv]}` : `${d.id} ${nv + 1}`);
   });
@@ -680,7 +681,12 @@ function press(id) {
   const s = Wheel.state;
   switch (id) {
     case 'SHIFT_UP': { const i = GEARS.indexOf(s.gear); if (i < GEARS.length - 1 && s.gear !== 'R') s.gear = GEARS[i + 1]; break; }
-    case 'SHIFT_DN': { const i = GEARS.indexOf(s.gear); if (i > 1) s.gear = GEARS[i - 1]; break; }
+    case 'SHIFT_DN': {
+      const i = GEARS.indexOf(s.gear); if (i <= 1) break;
+      const ng = GEARS[i - 1];
+      if (ng !== 'N' && s.speed / GEAR_VMAX[ng] * REV > REV * 1.02) { log('OVERREV — SHIFT BLOCKED'); return; }
+      s.gear = ng; break;
+    }
     case 'N':   s.gear = 'N'; break;
     case 'DRS': s.drs = !s.drs; break;
     case 'PL':  s.pitLimiter = !s.pitLimiter;
@@ -688,8 +694,8 @@ function press(id) {
                 else if (s.overlay && s.overlay.kind === 'pit') s.overlay = null;
                 break;
     case 'OT':  s.overtake = !s.overtake; break;
-    case 'BB−': s.bb = Math.max(50, Math.round((s.bb - .1) * 10) / 10); showBBal(); break;
-    case 'BB+': s.bb = Math.min(65, Math.round((s.bb + .1) * 10) / 10); showBBal(); break;
+    case 'BB−': s.bb = Math.max(50, Math.round((s.bb - .1) * 10) / 10); showValue('bbal'); break;
+    case 'BB+': s.bb = Math.min(65, Math.round((s.bb + .1) * 10) / 10); showValue('bbal'); break;
     case '+1':  s.page = (s.page + 1) % Wheel.pages.length; break;
     case '+10': s.page = (s.page + Wheel.pages.length - 1) % Wheel.pages.length; break;
   }
@@ -727,23 +733,80 @@ const txt = (x, y, s, size, fill = '#fff', anchor = 'middle', weight = 700) => {
 };
 /* ---- live sim values ---- */
 Object.assign(Wheel.state, {
-  ers:   { max:100, soc:82 },                 // white = harvestable max, green = state of charge (%)
-  tyres: { FL:96, FR:99, RL:92, RR:94 },     // °C
-  overlay: null,                              // { kind:'bbal', phase:'title'|'value', until }
+  ers:    { max:100, soc:82 },                  // white = harvestable max, green = state of charge (%)
+  tyres:  { FL:96, FR:99, RL:92, RR:94 },      // °C
+  brakes: { FL:320, FR:320, RL:290, RR:290 },  // °C
+  rpm: 0,
+  overlay: null,                                // { kind:'val', key:'bbal'|'strat', phase:'title'|'value', until } | { kind:'pit', until }
 });
-const ERS_DRAIN_SOC = 6, ERS_DRAIN_MAX = 3, ERS_REGEN = 1.2;   // % per second
+const REV = 12000, VMAX = 330;
+const GEAR_VMAX = { 1:100, 2:135, 3:165, 4:195, 5:225, 6:255, 7:290, 8:335 };
+const GEAR_ACC  = { 1:34, 2:29, 3:25, 4:21, 5:17, 6:13, 7:10, 8:8 };   // kph per second at good revs
+const sim = { phase:'accel', t:0, braking:false };
+const simActive = () => Wheel.state.rot.STRAT === 6 && /^[1-8]$/.test(Wheel.state.gear);   // STRAT 7 + in gear
+
 let lastTick = performance.now(), tyreClock = 0;
 setInterval(() => {
-  const s = Wheel.state, now = performance.now(), dt = (now - lastTick) / 1000; lastTick = now;
+  const s = Wheel.state, now = performance.now(), dt = Math.min(.2, (now - lastTick) / 1000); lastTick = now;
   let dirty = false;
+
+  /* -- STRAT 7 driving cycle: accelerate (driver shifts) → hold VMAX 10 s → brake to 60 → hold 5 s → repeat -- */
+  sim.braking = false;
+  let deploying = false;
+  if (simActive()) {
+    const g = +s.gear, gv = GEAR_VMAX[g];
+    const rpm = s.speed / gv * REV;
+    if (sim.phase === 'accel') {
+      const bog = g > 1 && rpm < REV * .38 ? .22 : 1;                       // wrong (too high) gear: no pull
+      const drag = 1 - .55 * Math.pow(s.speed / (VMAX + 15), 3);
+      s.speed = Math.min(gv, VMAX, s.speed + GEAR_ACC[g] * bog * drag * (s.overtake ? 1.3 : 1) * dt);
+      deploying = true;
+      if (s.speed >= VMAX - .5) { sim.phase = 'hold'; sim.t = 0; s.lastEvent = 'MAX SPEED'; }
+    } else if (sim.phase === 'hold') {
+      s.speed = Math.min(VMAX, gv); sim.t += dt;
+      if (sim.t >= 10) { sim.phase = 'brake'; s.lastEvent = 'BRAKING'; }
+    } else if (sim.phase === 'brake') {
+      s.speed = Math.max(60, s.speed - 150 * dt); sim.braking = true;
+      if (s.speed <= 60) { sim.phase = 'slow'; sim.t = 0; }
+    } else if (sim.phase === 'slow') {
+      s.speed = Math.min(60, gv); sim.t += dt;
+      if (sim.t >= 5) { sim.phase = 'accel'; s.lastEvent = 'GO'; }
+    }
+    s.rpm = Math.min(REV, s.speed / gv * REV);
+    dirty = true;
+  } else {
+    if (s.speed > 0) { s.speed = Math.max(0, s.speed - 30 * dt); dirty = true; }
+    sim.phase = 'accel'; sim.t = 0; s.rpm = 0;
+  }
+
+  /* -- brakes heat under braking, cool with airflow -- */
+  const fb = s.bb / 56;                                                 // more front bias = hotter fronts
+  for (const k in s.brakes) {
+    const front = k[0] === 'F';
+    let T = s.brakes[k];
+    if (sim.braking) T += 480 * (s.speed / VMAX + .25) * (front ? fb : (2 - fb) * .75) * dt;
+    T -= (T - 150) * (.04 + s.speed / 2500) * dt;
+    s.brakes[k] = T;
+  }
+
+  /* -- ERS: OT deploy rate set by PWR (1 slow … 16 very fast); MULTI=ERS fast-charges to full -- */
+  const pwr = s.rot.PWR + 1, drain = 1.5 + (pwr - 1) * 1.1;          // % per second
   if (s.overtake) {
-    s.ers.max = Math.max(0, s.ers.max - ERS_DRAIN_MAX * dt);
-    s.ers.soc = Math.max(0, Math.min(s.ers.max, s.ers.soc - ERS_DRAIN_SOC * dt));
+    s.ers.max = Math.max(0, s.ers.max - drain * .5 * dt);
+    s.ers.soc = Math.max(0, s.ers.soc - drain * dt);
     if (s.ers.soc <= 0) { s.overtake = false; s.lastEvent = 'ERS EMPTY'; }
     dirty = true;
-  } else if (s.ers.soc < s.ers.max) {
-    s.ers.soc = Math.min(s.ers.max, s.ers.soc + ERS_REGEN * dt); dirty = true;
+  } else {
+    let charge = 0;
+    if (MULTI_FUNCS[s.rot.MULTI] === 'ERS') { s.ers.max = Math.min(100, s.ers.max + 8 * dt); charge = 12; }
+    else if (sim.braking) charge = 9;                                   // harvest under braking
+    else if (deploying) charge = -drain * .3;                           // normal deployment while accelerating
+    else charge = 1.2;                                                  // trickle
+    const before = s.ers.soc;
+    s.ers.soc = Math.max(0, Math.min(s.ers.max, s.ers.soc + charge * dt));
+    if (s.ers.soc !== before) dirty = true;
   }
+
   tyreClock += dt;
   if (tyreClock > 1.2) {
     tyreClock = 0;
@@ -751,19 +814,22 @@ setInterval(() => {
     dirty = true;
   }
   if (s.overlay && now > s.overlay.until) {
-    if (s.overlay.kind === 'bbal' && s.overlay.phase === 'title') s.overlay = { kind:'bbal', phase:'value', until:now + BBAL_SHOW };
+    if (s.overlay.kind === 'val' && s.overlay.phase === 'title') s.overlay = { ...s.overlay, phase:'value', until:now + VAL_SHOW };
     else s.overlay = null;
     dirty = true;
   }
-  if (dirty) renderScreen();
-}, 100);
+  if (s.pitLimiter || s.overtake) dirty = true;                       // keep the flashing going
+  if (dirty) { renderScreen(); renderLeds(); }
+}, 50);
 
-// BBAL change: full-screen "BBAL" briefly, then white screen with the value
-const BBAL_SHOW = 1100;   // ms the white value screen stays up
-function showBBal() {
-  const s = Wheel.state, now = performance.now();
-  if (s.overlay && s.overlay.kind === 'bbal' && s.overlay.phase === 'value') s.overlay.until = now + BBAL_SHOW;   // keep showing, just update the number
-  else if (!s.overlay || s.overlay.kind !== 'bbal') s.overlay = { kind:'bbal', phase:'title', until:now + 450 };
+// value change: full-screen title briefly, then white screen with the value
+const VAL_SHOW = 1100;
+const VAL_TITLE = { bbal:['BBAL', 130], strat:['STRAT MODE', 64] };
+const VAL_TEXT = { bbal:s => s.bb.toFixed(1), strat:s => String(s.rot.STRAT + 1) };
+function showValue(key) {
+  const s = Wheel.state, now = performance.now(), o = s.overlay;
+  if (o && o.kind === 'val' && o.key === key && o.phase === 'value') o.until = now + VAL_SHOW;   // just update the number
+  else if (!(o && o.kind === 'val' && o.key === key)) s.overlay = { kind:'val', key, phase:'title', until:now + 450 };
 }
 
 const tyreCol = t => t < 85 ? '#4aa3ff' : t < 105 ? '#2ee66b' : t < 115 ? '#ffd23a' : '#ff3b2f';
@@ -778,12 +844,13 @@ function renderScreen() {
     return;
   }
   if (s.overlay) {
-    const white = s.overlay.phase === 'value';
+    const o = s.overlay, white = o.phase === 'value';
     el('path', { d:SCREEN, fill:white ? '#fff' : '#000' }, scr);
-    if (white) txt(CX, 300, s.bb.toFixed(1), 150, '#000', 'middle', 800);
-    else txt(CX, 300, 'BBAL', 130, '#fff', 'middle', 800);
+    if (white) txt(CX, 300, VAL_TEXT[o.key](s), 150, '#000', 'middle', 800);
+    else txt(CX, 300, VAL_TITLE[o.key][0], VAL_TITLE[o.key][1], '#fff', 'middle', 800);
     return;
   }
+  const flashOn = performance.now() % 500 < 280;
 
   // closed table: [KPH | GEAR | LAP | ERS] over [TYRES | GEAR | MULTI | ERS], status row under the first three columns
   const X0 = 486, X1 = 592, X2 = 772, X3 = 878, XE = 914, Y0 = 150, YM = 276, YB = 402, Y3 = 436;
@@ -792,8 +859,10 @@ function renderScreen() {
   // ERS column: white = max harvestable, green = battery remaining
   const BY0 = Y0 + 34, BY1 = Y3, BH = BY1 - BY0;
   const hMax = BH * s.ers.max / 100, hSoc = BH * s.ers.soc / 100;
-  el('rect', { x:X3, y:BY1 - hMax, width:XE - X3, height:hMax, fill:'#f2f2f2' }, scr);
-  el('rect', { x:X3, y:BY1 - hSoc, width:XE - X3, height:hSoc, fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
+  const bw = (XE - X3 - 6) / 2;
+  el('rect', { x:X3 + 2, y:BY1 - hMax, width:bw, height:hMax, fill:'#f2f2f2' }, scr);
+  el('rect', { x:X3 + 4 + bw, y:BY1 - hSoc, width:bw, height:hSoc, fill:s.overtake ? '#5dff8f' : '#2ee66b' }, scr);
+  el('line', { x1:X3 + 3 + bw, y1:BY0, x2:X3 + 3 + bw, y2:BY1, stroke:'#fff', 'stroke-width':1 }, scr);
   txt((X3 + XE) / 2, Y0 + 10, 'ERS', 9.5, '#9a9a9a');
   txt((X3 + XE) / 2, Y0 + 24, Math.round(s.ers.soc), 11, '#fff');
   el('rect', { x:X0, y:Y0, width:XE - X0, height:Y3 - Y0, fill:'none', stroke:'#fff', 'stroke-width':1.6 }, scr);
@@ -806,8 +875,14 @@ function renderScreen() {
     txt(cx, top + 70, value, size, color);
   };
   const cl = (X0 + X1) / 2, cr = (X2 + X3) / 2;
-  cell(cl, Y0, 'KPH', String(s.speed), 34);
-  cell(cr, Y0, 'LAP', '--', 34);
+  cell(cl, Y0, 'KPH', String(Math.round(s.speed)), 34);
+  const brakeCol = t => t < 300 ? '#4aa3ff' : t < 700 ? '#2ee66b' : t < 900 ? '#ffb000' : '#ff3b2f';
+  txt(cr, Y0 + 18, 'BRAKES °C', 12, '#9a9a9a');
+  [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach(([k, i, j]) => {
+    const w = 46, h = 38, x = cr - w - 3 + i * (w + 6), y = Y0 + 34 + j * (h + 6), t = Math.round(s.brakes[k]);
+    el('rect', { x, y, width:w, height:h, rx:4, fill:'none', stroke:brakeCol(t), 'stroke-width':2 }, scr);
+    txt(x + w / 2, y + h / 2 + 1, t, 17, brakeCol(t));
+  });
   cell(cr, YM, 'MULTI', MULTI_FUNCS[s.rot.MULTI], 30, '#ff5a78');
   // tyre temps: 2×2 in car layout
   txt(cl, YM + 18, 'TYRES °C', 12, '#9a9a9a');
@@ -818,19 +893,27 @@ function renderScreen() {
     txt(x + tw / 2, y + th / 2 + 1, t, 19, tyreCol(t));
   });
   if (s.pitLimiter) {
-    [[Y0 + 10, Y0 + 44], [YB - 44, YB - 10]].forEach(([t, b2]) => {
+    if (flashOn) [[Y0 + 10, Y0 + 44], [YB - 44, YB - 10]].forEach(([t, b2]) => {
       el('rect', { x:X1 + 12, y:t, width:X2 - X1 - 24, height:b2 - t, rx:3, fill:AMBER }, scr);
       txt(GX, (t + b2) / 2 + 1, 'PIT LIM', 22, '#000', 'middle', 800);
     });
   } else {
     txt(GX, Y0 + 20, 'GEAR', 12, '#9a9a9a');
-    if (s.overtake) txt(GX, 382, 'OVERTAKE', 14, '#5dff8f').classList.add('blink');
+    if (s.overtake && flashOn) txt(GX, 382, 'OVERTAKE', 14, '#5dff8f');
+    else if (simActive()) txt(GX, 382, `${Math.round(s.rpm)} RPM`, 13, '#9a9a9a');
   }
   txt(GX, 282, s.gear, 140, s.pitLimiter ? AMBER : s.gear === 'N' ? '#2ee66b' : '#fff', 'middle', 800);
   txt((X0 + X3) / 2, (YB + Y3) / 2 + 1, '› ' + s.lastEvent, 12, '#8a8a8a');
 }
 // DRS open = first two (green) shift lights on
-function renderLeds() { if (!sweeping) Wheel.setShiftLights(Wheel.state.drs ? 2 : 0); }
+function renderLeds() {
+  if (sweeping) return;
+  const s = Wheel.state, f = s.rpm / REV;
+  let n = f < .55 ? 0 : Math.min(15, Math.ceil((f - .55) / .42 * 15));
+  const limiter = f >= .97;
+  if (limiter) n = 15;
+  Wheel.setShiftLights(Math.max(n, s.drs ? 2 : 0), limiter);
+}
 Wheel.on('change', renderLeds);
 Wheel.on('change', renderScreen);
 renderScreen();
