@@ -24,6 +24,8 @@
   .btn.down .cap { transform:translateY(3px); filter:brightness(1.25); }
   .btn.down .bshadow { opacity:.35; }
   .paddle.down .pad { filter:brightness(1.9); }
+  .pedal .plate { transition:transform .07s ease, filter .07s ease; transform-box:fill-box; transform-origin:50% 100%; }
+  .pedal.down .plate, .pedal.locked .plate { transform:translateY(3px) scaleY(.9); filter:brightness(.82); }
   .roller.down .drum { filter:brightness(1.35); }
   .rot.down .knob { filter:brightness(1.2); }
   /* pad-printed / decal lettering: condensed DIN-style face (built into iPadOS), flat ink with a slight worn texture */
@@ -39,7 +41,7 @@
 </style>
 </head>
 <body>
-<svg id="wheel" viewBox="20 36 1360 704" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<svg id="wheel" viewBox="20 36 1360 824" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <!-- carbon twill: each tow shaded across its width -->
     <linearGradient id="towV" x1="0" y1="0" x2="1" y2="0">
@@ -177,6 +179,7 @@
   <g id="buttons"></g>
   <g id="rollers"></g>
   <g id="rotaries"></g>
+  <g id="pedals"></g>
   <g id="overlay" pointer-events="none"></g>
 </svg>
 
@@ -185,7 +188,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.18';
+const APP_V = 'v1.19';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -324,7 +327,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.18';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.19';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -675,6 +678,59 @@ function fluted(cx, cy, r, n, depth, rot = 0) {
   });
 });
 
+/* ================= Pedals (under the right clutch): brake + throttle; double-tap throttle = lock until brake ================= */
+{
+  const defs0 = svg.querySelector('defs');
+  const alu = el('linearGradient', { id:'alu', x1:0, y1:0, x2:1, y2:1 }, defs0);
+  [[0, '#e4e6e9'], [.45, '#a3a7ad'], [1, '#5b5f66']].forEach(([o, c]) => el('stop', { offset:o, 'stop-color':c }, alu));
+  const PL = $('pedals');
+  const pedal = (id, d, decorate) => {
+    const g = el('g', { class:'ctl pedal', 'data-id':id }, PL);
+    el('path', { d, fill:'#000', opacity:.8, transform:'translate(3 7)', filter:'url(#blur4)' }, g);
+    el('path', { d, fill:'#1a1b1d', transform:'translate(0 4)' }, g);                 // plate thickness
+    const plate = el('g', { class:'plate' }, g);
+    el('path', { d, fill:'url(#alu)', stroke:'#2a2b2e', 'stroke-width':1.2 }, plate);
+    el('path', { d, fill:'none', stroke:'#fff', 'stroke-opacity':.5, 'stroke-width':1, transform:'translate(0 -.6)', 'stroke-dasharray':'60 400' }, plate);
+    decorate(plate);
+    el('path', { d, fill:'transparent', transform:'scale(1)' }, g);
+    return g;
+  };
+  // brake: wide plate with rubber grip strips
+  const brake = pedal('BRAKE', 'M1050 778 L1118 778 Q1127 778 1128 787 L1132 838 Q1133 848 1123 848 L1046 848 Q1036 848 1037 838 L1041 787 Q1042 778 1050 778 Z', p => {
+    [792, 806, 820, 834].forEach(y => el('rect', { x:1050, y:y - 3.5, width:70, height:7, rx:3.5, fill:'#151517', opacity:.92 }, p));
+    el('text', { x:1085, y:786, class:'print', 'font-size':7.5, fill:'#222' }, p).textContent = 'BRAKE';
+  });
+  // throttle: tall narrow plate with slotted holes
+  const thr = pedal('THROTTLE', 'M1156 766 L1192 766 Q1199 766 1199 773 L1203 840 Q1203 848 1195 848 L1153 848 Q1145 848 1145 840 L1149 773 Q1149 766 1156 766 Z', p => {
+    [1163, 1174, 1185].forEach(x => el('rect', { x:x - 3, y:782, width:6, height:52, rx:3, fill:'#0d0d0e' }, p));
+    el('text', { x:1174, y:773, class:'print', 'font-size':7, fill:'#222' }, p).textContent = 'THR';
+  });
+  const lockLed = el('circle', { cx:1174, cy:841, r:3.2, fill:'#0a2a12', stroke:'#000', 'stroke-width':.6 }, thr.querySelector('.plate'));
+
+  const S = Wheel.state;
+  Object.assign(S, { throttleHeld:false, throttleLock:false, brakeHeld:false });
+  let lastThrTap = 0;
+  const setLock = on => {
+    S.throttleLock = on; thr.classList.toggle('locked', on);
+    lockLed.setAttribute('fill', on ? '#2ee66b' : '#0a2a12');
+    on ? lockLed.setAttribute('filter', 'url(#glow)') : lockLed.removeAttribute('filter');
+  };
+  bindPress(thr, () => {
+    const now = performance.now();
+    S.throttleHeld = true;
+    if (now - lastThrTap < 350) { setLock(true); log('THROTTLE LOCKED'); } else log('THROTTLE');
+    lastThrTap = now;
+  });
+  bindPress(brake, () => {
+    S.brakeHeld = true;
+    if (S.throttleLock) { setLock(false); log('THROTTLE UNLOCKED'); } else log('BRAKE');
+  });
+  Wheel.on('release', id => {
+    if (id === 'THROTTLE') S.throttleHeld = false;
+    if (id === 'BRAKE') S.brakeHeld = false;
+  });
+}
+
 /* ================= Placeholder behaviour ================= */
 const GEARS = ['R','N','1','2','3','4','5','6','7','8'];
 function press(id) {
@@ -843,8 +899,24 @@ setInterval(() => {
     s.rpm = Math.min(REV, s.speed / gv * REV);
     dirty = true;
   } else {
-    if (s.speed > 0) { s.speed = Math.max(0, s.speed - 30 * dt); dirty = true; }
-    sim.phase = 'accel'; sim.t = 0; s.rpm = 0;
+    sim.phase = 'accel'; sim.t = 0;
+    const thrOn = s.throttleHeld || s.throttleLock, inGear = /^[1-8]$/.test(s.gear);
+    if (s.brakeHeld && s.speed > 0) {
+      s.speed = Math.max(0, s.speed - 150 * dt); sim.braking = true;
+    } else if (thrOn && inGear) {
+      const g = +s.gear, gv = GEAR_VMAX[g], rpm0 = s.speed / gv * REV;
+      const bog = g > 1 && rpm0 < REV * .38 ? .22 : 1;
+      const drag = 1 - .55 * Math.pow(s.speed / (VMAX + 15), 3);
+      s.speed = Math.min(gv, VMAX, s.speed + GEAR_ACC[g] * bog * drag * accelMult() * dt);
+      throttle = 1; deploying = true;
+    } else if (s.speed > 0) {
+      s.speed = Math.max(0, s.speed - (5 + s.speed * .035) * dt);           // lift-off: drag + engine braking
+    }
+    // revs: tied to road speed in gear, free-revving in neutral, 4 000 rpm idle
+    const target = inGear ? Math.max(4000, s.speed / GEAR_VMAX[+s.gear] * REV) : (thrOn ? 11000 : 4000);
+    s.rpm = inGear ? Math.min(REV, target) : s.rpm + (target - s.rpm) * Math.min(1, 6 * dt);
+    if (thrOn && !inGear) throttle = .3;
+    dirty = true;
   }
   if (!raceMode() && race.phase !== 'idle') { race.phase = 'idle'; race.lights = 0; }
   /* -- pit limiter: 80 kph cap (and the revs that go with it) -- */
