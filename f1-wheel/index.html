@@ -188,7 +188,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.20';
+const APP_V = 'v1.21';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -327,7 +327,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.20';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.21';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -407,7 +407,9 @@ function lightLed(l, on, flash) {
   on ? l.setAttribute('filter', 'url(#glow)') : l.removeAttribute('filter');
   l.classList.toggle('blink', !!(on && flash));
 }
-Wheel.setShiftLights = (n, flash) => leds.forEach((l, i) => lightLed(l, i < n, flash));
+leds.forEach(l => l.dataset.base = l.dataset.color);
+const setLed = (l, on, flash = false, color = l.dataset.base) => { l.dataset.color = color; lightLed(l, on, flash); };
+Wheel.setShiftLights = (n, flash) => leds.forEach((l, i) => setLed(l, i < n, flash));
 Wheel.setSideLights = (on, color = '#f4f4f4', flash) => sideLeds.forEach(l => { l.dataset.color = color; lightLed(l, on, flash); });
 let sweeping = false;
 bindPress(SL, () => {
@@ -673,6 +675,7 @@ function fluted(cx, cy, r, n, depth, rot = 0) {
     const nv = (Wheel.state.rot[d.id] + (p.x < d.x ? -1 : 1) + N) % N;
     Wheel.state.rot[d.id] = nv; spinTo(nv * step);
     if (d.id === 'STRAT') showValue('strat');
+    if (d.id === 'PWR') showValue('pwr');
     Wheel.emit('rotary', { id:d.id, value:nv + 1, func: d.funcs ? MULTI_FUNCS[nv] : undefined });
     log(d.funcs ? `MULTI ${nv + 1} ${MULTI_FUNCS[nv]}` : `${d.id} ${nv + 1}`);
   });
@@ -825,7 +828,7 @@ Wheel.on('release', id => {
   }
   renderScreen(); renderLeds();
 });
-const simActive = () => Wheel.state.rot.STRAT === 6 && /^[1-8]$/.test(Wheel.state.gear);   // STRAT 7 + in gear
+const simActive = () => false;   // (STRAT 7 auto cycle removed — pedals drive the car on every STRAT except 10)
 const pickGear = v => { for (let g = 1; g <= 8; g++) if (v <= GEAR_VMAX[g] * .93) return g; return 8; };
 
 let lastTick = performance.now(), tyreClock = 0;
@@ -857,6 +860,11 @@ setInterval(() => {
         if (lit !== race.lights) { race.lights = lit; if (lit === 5) race.outAt = performance.now() + 200 + Math.random() * 2800; }
         if (race.lights === 5 && performance.now() >= race.outAt) { race.out = true; race.lights = 0; race.tOut = race.outAt; s.lastEvent = 'LIGHTS OUT'; }
       }
+    } else if (race.phase === 'launch' && s.brakeHeld) {
+      // driver on the brakes: cut throttle, slow down, keep the gear sensible
+      s.speed = Math.max(0, s.speed - 150 * dt); sim.braking = s.speed > 0;
+      s.gear = String(pickGear(s.speed)); s.rpm = Math.max(4000, s.speed / GEAR_VMAX[+s.gear] * REV);
+      if (s.speed === 0) { race.phase = 'idle'; s.gear = 'N'; s.lastEvent = 'HOLD LEFT CLUTCH TO START'; }
     } else if (race.phase === 'launch') {
       race.t += dt; throttle = 1;
       let g = +s.gear || 1;
@@ -969,7 +977,7 @@ setInterval(() => {
     dirty = true;
   }
   if (s.overlay && now > s.overlay.until) {
-    if (s.overlay.kind === 'val' && s.overlay.phase === 'title') s.overlay = { ...s.overlay, phase:'value', until:now + VAL_SHOW };
+    if (s.overlay.kind === 'val' && s.overlay.phase === 'title') s.overlay = { ...s.overlay, phase:'value', until:now + showFor(s.overlay.key) };
     else s.overlay = null;
     dirty = true;
   }
@@ -979,11 +987,13 @@ setInterval(() => {
 
 // value change: full-screen title briefly, then white screen with the value
 const VAL_SHOW = 1100;
-const VAL_TITLE = { bbal:['BBAL', 130], strat:['STRAT MODE', 64] };
-const VAL_TEXT = { bbal:s => s.bb.toFixed(1), strat:s => String(s.rot.STRAT + 1) };
+const VAL_SHOW_KEY = { bbal:800 };
+const showFor = k => VAL_SHOW_KEY[k] ?? VAL_SHOW;
+const VAL_TITLE = { bbal:['BBAL', 130], strat:['STRAT MODE', 64], pwr:['HPP MODE', 76] };
+const VAL_TEXT = { bbal:s => s.bb.toFixed(1), strat:s => String(s.rot.STRAT + 1), pwr:s => String(s.rot.PWR + 1) };
 function showValue(key) {
   const s = Wheel.state, now = performance.now(), o = s.overlay;
-  if (o && o.kind === 'val' && o.key === key && o.phase === 'value') o.until = now + VAL_SHOW;   // just update the number
+  if (o && o.kind === 'val' && o.key === key && o.phase === 'value') o.until = now + showFor(key);   // just update the number
   else if (!(o && o.kind === 'val' && o.key === key)) s.overlay = { kind:'val', key, phase:'title', until:now + 450 };
 }
 
@@ -1073,15 +1083,24 @@ function renderScreen() {
 // DRS open = first two (green) shift lights on
 function renderLeds() {
   if (sweeping) return;
-  if (raceMode() && race.phase === 'arming') {             // the five red LEDs become the start lights
-    leds.forEach((l, i) => lightLed(l, i >= 5 && i < 5 + race.lights, false));
+  const s = Wheel.state, f = s.rpm / REV, limiter = f >= .97;
+  const DRS_BLUE = '#4a6bff';
+  if (raceMode()) {
+    // race-start mode: reds (6–10) are only the start lights; revs use the 5 greens + 5 blues
+    const REVS = [0, 1, 2, 3, 4, 10, 11, 12, 13, 14];
+    const n = limiter ? 10 : f < .55 ? 0 : Math.min(10, Math.ceil((f - .55) / .42 * 10));
+    leds.forEach((l, i) => {
+      if (i >= 5 && i <= 9) return setLed(l, race.phase === 'arming' && i - 5 < race.lights);
+      const k = REVS.indexOf(i);
+      if (s.drs && i < 2) return setLed(l, true, false, DRS_BLUE);
+      setLed(l, k < n, limiter);
+    });
     return;
   }
-  const s = Wheel.state, f = s.rpm / REV;
   let n = f < .55 ? 0 : Math.min(15, Math.ceil((f - .55) / .42 * 15));
-  const limiter = f >= .97;
   if (limiter) n = 15;
-  Wheel.setShiftLights(Math.max(n, s.drs ? 2 : 0), limiter);
+  // DRS open: first two lights held on, shown blue
+  leds.forEach((l, i) => s.drs && i < 2 ? setLed(l, true, false, DRS_BLUE) : setLed(l, i < n, limiter));
 }
 Wheel.on('change', renderLeds);
 Wheel.on('change', renderScreen);
