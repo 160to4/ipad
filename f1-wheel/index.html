@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<svg id="wheel" viewBox="20 36 1360 824" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<svg id="wheel" viewBox="20 36 1360 704" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <!-- carbon twill: each tow shaded across its width -->
     <linearGradient id="towV" x1="0" y1="0" x2="1" y2="0">
@@ -188,7 +188,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.19';
+const APP_V = 'v1.20';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -327,15 +327,15 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.19';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.20';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
 [
   { id:'SHIFT_DN', side:'L', label:'−', fs:28, tx:270, ty:342, d:'M430 268 L250 286 C222 289 206 302 206 326 L208 362 C210 388 226 398 252 396 L430 392 Z' },
   { id:'SHIFT_UP', side:'R', label:'+', fs:28, tx:270, ty:342, d:'M430 268 L250 286 C222 289 206 302 206 326 L208 362 C210 388 226 398 252 396 L430 392 Z' },
-  { id:'CLUTCH_L', side:'L', label:'CL', fs:11, tx:262, ty:580, d:'M380 505 L228 510 Q214 512 214 528 L220 640 Q223 654 238 650 L360 600 Z' },
-  { id:'CLUTCH_R', side:'R', label:'CL', fs:11, tx:262, ty:580, d:'M380 505 L228 510 Q214 512 214 528 L220 640 Q223 654 238 650 L360 600 Z' },
+  { id:'CLUTCH_L', side:'L', label:'CL', fs:11, tx:262, ty:556, d:'M380 505 L228 510 Q214 512 214 528 L218 598 Q220 612 236 610 L366 580 Z' },
+  { id:'CLUTCH_R', side:'R', label:'CL', fs:11, tx:262, ty:556, d:'M380 505 L228 510 Q214 512 214 528 L218 598 Q220 612 236 610 L366 580 Z' },
 ].forEach(p => {
   const g = el('g', { class:'ctl paddle', 'data-id':p.id }, $('paddles'));
   const t = p.side === 'R' ? MIRROR : '';
@@ -696,16 +696,16 @@ function fluted(cx, cy, r, n, depth, rot = 0) {
     return g;
   };
   // brake: wide plate with rubber grip strips
-  const brake = pedal('BRAKE', 'M1050 778 L1118 778 Q1127 778 1128 787 L1132 838 Q1133 848 1123 848 L1046 848 Q1036 848 1037 838 L1041 787 Q1042 778 1050 778 Z', p => {
-    [792, 806, 820, 834].forEach(y => el('rect', { x:1050, y:y - 3.5, width:70, height:7, rx:3.5, fill:'#151517', opacity:.92 }, p));
-    el('text', { x:1085, y:786, class:'print', 'font-size':7.5, fill:'#222' }, p).textContent = 'BRAKE';
+  const brake = pedal('BRAKE', 'M1012 668 L1062 668 Q1069 668 1070 675 L1073 728 Q1074 736 1066 736 L1008 736 Q1000 736 1001 728 L1004 675 Q1005 668 1012 668 Z', p => {
+    [684, 697, 710, 723].forEach(y => el('rect', { x:1012, y:y - 3, width:52, height:6, rx:3, fill:'#151517', opacity:.92 }, p));
+    el('text', { x:1037, y:675, class:'print', 'font-size':6.5, fill:'#222' }, p).textContent = 'BRAKE';
   });
   // throttle: tall narrow plate with slotted holes
-  const thr = pedal('THROTTLE', 'M1156 766 L1192 766 Q1199 766 1199 773 L1203 840 Q1203 848 1195 848 L1153 848 Q1145 848 1145 840 L1149 773 Q1149 766 1156 766 Z', p => {
-    [1163, 1174, 1185].forEach(x => el('rect', { x:x - 3, y:782, width:6, height:52, rx:3, fill:'#0d0d0e' }, p));
-    el('text', { x:1174, y:773, class:'print', 'font-size':7, fill:'#222' }, p).textContent = 'THR';
+  const thr = pedal('THROTTLE', 'M1090 654 L1118 654 Q1124 654 1124 660 L1128 730 Q1128 738 1121 738 L1088 738 Q1081 738 1081 730 L1084 660 Q1084 654 1090 654 Z', p => {
+    [1095, 1104.5, 1114].forEach(x => el('rect', { x:x - 2.5, y:668, width:5, height:54, rx:2.5, fill:'#0d0d0e' }, p));
+    el('text', { x:1104.5, y:661, class:'print', 'font-size':6.5, fill:'#222' }, p).textContent = 'THR';
   });
-  const lockLed = el('circle', { cx:1174, cy:841, r:3.2, fill:'#0a2a12', stroke:'#000', 'stroke-width':.6 }, thr.querySelector('.plate'));
+  const lockLed = el('circle', { cx:1104.5, cy:730, r:3, fill:'#0a2a12', stroke:'#000', 'stroke-width':.6 }, thr.querySelector('.plate'));
 
   const S = Wheel.state;
   Object.assign(S, { throttleHeld:false, throttleLock:false, brakeHeld:false });
