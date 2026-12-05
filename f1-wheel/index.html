@@ -188,7 +188,7 @@
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
 const W = 1400, CX = 700;
-const APP_V = 'v1.21';
+const APP_V = 'v1.22';
 const svg = document.getElementById('wheel');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, parent) => {
@@ -327,7 +327,7 @@ const D = $('decor');
   el('polygon', { points:hex, fill:'url(#screwSocket)', stroke:'#000', 'stroke-width':.6 }, D);
   el('ellipse', { cx:x - 2.6, cy:y - 3.4, rx:2.2, ry:1.2, fill:'#fff', opacity:.7, transform:`rotate(-30 ${x - 2.6} ${y - 3.4})` }, D);
 });
-el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.21';
+el('text', { x:CX, y:672, class:'print', 'font-size':7.5, fill:'#666' }, D).textContent = 'WHEEL SIM · v1.22';
 
 /* ================= Paddles (carbon, behind body) ================= */
 const OV = $('overlay');
@@ -1085,8 +1085,8 @@ function renderLeds() {
   if (sweeping) return;
   const s = Wheel.state, f = s.rpm / REV, limiter = f >= .97;
   const DRS_BLUE = '#4a6bff';
-  if (raceMode()) {
-    // race-start mode: reds (6–10) are only the start lights; revs use the 5 greens + 5 blues
+  if (raceMode() && race.phase === 'arming') {
+    // on the grid: reds (6–10) are the start lights; revs use the 5 greens + 5 blues. After release, all 15 show revs again.
     const REVS = [0, 1, 2, 3, 4, 10, 11, 12, 13, 14];
     const n = limiter ? 10 : f < .55 ? 0 : Math.min(10, Math.ceil((f - .55) / .42 * 10));
     leds.forEach((l, i) => {

@@ -1,6 +1,6 @@
 // F1 Wheel Sim — offline cache.
 // Bump VERSION whenever any file changes so devices pick up the update.
-const VERSION = 'f1w-v1.21';
+const VERSION = 'f1w-v1.22';
 const FILES = [
   './',
   './index.html',
