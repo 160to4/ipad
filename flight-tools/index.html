@@ -486,8 +486,7 @@
   #ofpOut .desc #desQnh{width:76px}
   #ofpOut .desc .num.desalt{width:92px;font-size:16px}
   .desc .desgpsb{width:auto !important;padding:0 10px !important;font-size:11px !important}
-  .dtt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 8px;font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
-  .dtt .tlk{font-size:10px}
+
   .desv b{font-size:18px;font-variant-numeric:tabular-nums}
   .desv small,.desn{color:var(--dim);font-size:11px;margin-left:4px}
   .desr .desn{flex-basis:100%;text-align:right;margin-top:-4px}
@@ -1162,7 +1161,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.61';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.62';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3185,25 +3184,24 @@
   }
   // time-based profile: speed schedule by distance to touchdown → time left ↔ distance ↔ altitude on a 3° path (318 ft/nm above the field)
   const DES_SCHED = [[4, 145], [8, 150], [15, 180], [20, 220], [40, 250], [Infinity, 300]];
-  function desDistFor(min){   // minutes to touchdown → nm, flying the schedule
+  function desDistFor(min, spd){   // minutes to touchdown → nm; beyond 40 nm at the selected speed (and no segment faster than it)
     let d = 0, t = 0, from = 0;
-    for (const [to, kt] of DES_SCHED){ const seg = (to - from) / kt * 60; if (t + seg >= min) return d + (min - t) * kt / 60; t += seg; d = to; from = to; }
+    for (const [to, k0] of DES_SCHED){ const kt = spd ? (to === Infinity ? spd : Math.min(k0, spd)) : k0; const seg = (to - from) / kt * 60; if (t + seg >= min) return d + (min - t) * kt / 60; t += seg; d = to; from = to; }
     return d;
   }
   function desTimeHtml(){
-    const rows = [2, 4, 6, 8, 10, 12, 15, 20];
-    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/220/250/300 kt)</small></div>
-      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div>
-      <div class="dtt"><span class="tlk">Time left</span><span class="tlk">Dist</span><span class="tlk">Alt</span>${rows.map(m => `<span>${m} min</span><span data-dtd="${m}"></span><span data-dta="${m}"></span>`).join('')}</div></div>`;
+    const P = desSt();
+    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/220/250, then speed)</small></div>
+      <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
+      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
   function desTimeTick(e){
     if (!$('dtAlt')) return;
-    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, alt = nm => Math.round((el + nm * 318.4) / 100) * 100;
-    document.querySelectorAll('[data-dtd]').forEach(x => { const m = +x.dataset.dtd, d = desDistFor(m); x.textContent = d.toFixed(0) + ' nm'; x.nextElementSibling.textContent = alt(d).toLocaleString('en-US') + ' ft'; });
+    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, spd = +P.spd || 0;
     const ms = ldgMs(e), left = ms != null ? (ms - Date.now()) / 60e3 : null;
     if (left == null || left < 0){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = ''; return; }
-    const d = desDistFor(left); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
-    $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = alt(d).toLocaleString('en-US') + ' ft';
+    const d = desDistFor(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
+    $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + d * 318.4) / 100) * 100).toLocaleString('en-US') + ' ft';
   }
   function desBind(e){
     desGpsStart();
@@ -3211,8 +3209,8 @@
     const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
     $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', qnh: 'desQnh', elev: 'desElev', spd: 'desSpd'}[k];
       const v = (parseFloat($(id).value) || 0) + (+b.dataset.d); put(k, v); ofpRender(); });
-    [['desOat','oat'],['desQnh','qnh'],['desElev','elev'],['desSpd','spd']].forEach(([id, k]) => { const i = $(id);
-      i.oninput = () => desCalc(); i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
+    [['desOat','oat'],['desQnh','qnh'],['desElev','elev'],['desSpd','spd'],['dtSpd','spd']].forEach(([id, k]) => { const i = $(id); if (!i) return;
+      i.oninput = () => { if (k === 'spd'){ const o = $(id === 'dtSpd' ? 'desSpd' : 'dtSpd'); if (o) o.value = i.value; const v = parseFloat(i.value); if (!isNaN(v)) P.spd = v; desTimeTick(e); } desCalc(); }; i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
     $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt') P.alt = null; else delete P.oat[e.id]; save(); ofpRender(); });
     const ai = $('desAltIn');   // typing an altitude overrides GPS until "GPS" is tapped
     ai.oninput = () => { if (P.alt == null && ai.value !== ''){ P.alt = +ai.value || 0; save(); } desCalc(); };
