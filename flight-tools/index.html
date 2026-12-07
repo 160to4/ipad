@@ -477,6 +477,21 @@
   #ofpOut .tltrkset .btn[data-trkd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
+  .card.desc{margin:10px 0}
+  .desr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;flex-wrap:wrap}
+  .desr .tlk{font-size:11px}
+  .desc2{display:flex;align-items:center;gap:6px}
+  .desc .desc2 .btn{flex:none;width:32px;min-width:0;min-height:0;height:32px;padding:0;font-size:16px}
+  .desc .num{width:70px;height:32px;font-size:16px;text-align:center}
+  .desv b{font-size:18px;font-variant-numeric:tabular-nums}
+  .desv small,.desn{color:var(--dim);font-size:11px;margin-left:4px}
+  .desr .desn{flex-basis:100%;text-align:right;margin-top:-4px}
+  .desnote{font-size:11px;color:var(--dim);text-align:right;margin:-2px 0 4px}
+  .desnote .btn{min-height:24px;height:24px;font-size:11px;padding:0 8px}
+  .desout{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:6px 0}
+  .desout .tlk{display:block;font-size:10px}
+  .desout b{font-size:20px;font-variant-numeric:tabular-nums}
+  .desout b.mag{color:var(--mag)}
   .xsof{margin-left:8px;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tlfc .tlh b{font-size:17px}
   .tlfc.cur .tlh b{color:var(--mag)}
@@ -1142,7 +1157,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.59';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.60';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2188,6 +2203,7 @@
     fix(); requestAnimationFrame(fix);
   }
   function ofpRender0(){
+    if (!(ofpModeNow() === 'ldg' && ofp.des)) desGpsStop();
     const e = ofp.recent.find(r => r.id === ofp.cur), box = $('ofpOut');
     $('ofpRecent').innerHTML = ofp.recent.length ? ofp.recent.map(r => `<option value="${r.id}">${ofpEsc(r.label)}</option>`).join('') : '<option value="">No OFPs loaded yet</option>';
     $('ofpRecent').value = ofp.cur || '';
@@ -2358,7 +2374,8 @@
     }
     const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
-    if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
+    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
+    else if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
       <div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>
       <div class="ofpgrid">
@@ -3073,13 +3090,15 @@
     document.querySelectorAll('#ofpMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     const pre = document.querySelector('#ofpMode [data-m="pre"]'); pre.innerHTML = 'PRE FLT' + (ofp.brief ? '<small class="brtag">(brief)</small>' : '');
     document.querySelector('#ofpMode [data-m="crz"]').innerHTML = 'CRZ' + (ofp.fir ? '<small class="brtag">(FIR)</small>' : '');
-    $('ldgPA').hidden = m !== 'ldg';
+    $('ldgPA').hidden = m !== 'ldg' || !!ofp.des;
+    document.querySelector('#ofpMode [data-m="ldg"]').innerHTML = 'LDG' + (ofp.des ? '<small class="brtag">(DES)</small>' : '');
   }
   const setOfpMode = m => { ofp.mode = m; ofp.tlv = m === 'crz'; store.set('ofp', ofp); ofpModePaint(); ofpRender(); };
   window.fdtOfpMode = setOfpMode;
   // tapping PRE FLT while already on it switches BRIEF on/off
   $('ofpMode').addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return;
     if (b.dataset.m === 'pre' && ofpModeNow() === 'pre'){ ofp.brief = !ofp.brief; store.set('ofp', ofp); ofpModePaint(); ofpRender(); return; }
+    if (b.dataset.m === 'ldg' && ofpModeNow() === 'ldg'){ ofp.des = !ofp.des; store.set('ofp', ofp); ofpModePaint(); ofpRender(); return; }
     if (b.dataset.m === 'crz' && ofpModeNow() === 'crz'){ ofp.fir = !ofp.fir; store.set('ofp', ofp); ofpModePaint(); ofpRender(); return; }
     setOfpMode(b.dataset.m); });
 
@@ -3104,6 +3123,69 @@
     return ldgPlanMs(e.data);
   }
   const zHM = ms => { const d = new Date(ms); return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); };
+  // ---------- DES mode (tap LDG again): GPS altitude → temperature/QNH-corrected altitude and FL, 3° profile track miles
+  let desGps = null, desWatch = null;
+  function desGpsStart(){
+    if (desWatch != null || !navigator.geolocation) return;
+    desWatch = navigator.geolocation.watchPosition(p => { desGps = {alt: p.coords.altitude, acc: p.coords.altitudeAccuracy, gs: p.coords.speed, t: Date.now()}; desCalc(); },
+      err => { desGps = {err: err.code === 1 ? 'Location not allowed — Settings › Privacy › Location' : 'No GPS fix'}; desCalc(); },
+      {enableHighAccuracy: true, maximumAge: 2000, timeout: 30000});
+  }
+  function desGpsStop(){ if (desWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(desWatch); desWatch = null; }
+  const isaAt = ft => 15 - 1.98 * Math.min(ft, 36089) / 1000;
+  // OFP default temperature: OAT at the top of descent (last waypoint at a cruise level)
+  function desOatDef(e){
+    const nav = e.data.nav || []; let p = null; nav.forEach(q => { if (/^\d{2,3}$/.test(String(q[2])) && q[4] != null) p = q; });
+    return p ? {oat: Math.round(isaAt(+p[2] * 100) + p[4]), at: p[0]} : null;
+  }
+  const desSt = () => { ofp.desP = Object.assign({qnh: 1013, spd: 305, elev: {}, oat: {}, alt: null}, ofp.desP || {}); return ofp.desP; };
+  function desHtml(e){
+    const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : df ? df.oat : 0, arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
+    const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
+    return `<div class="card desc"><div class="label">Profile</div>
+      <div class="desr"><span class="tlk">GPS ALT</span><span class="desv"><b id="desGps">—</b><small id="desAcc"></small></span></div>
+      <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
+      ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ${df.oat}°</button>` : `OFP at ${ofpEsc(df.at)} (top of descent)`}</div>` : ''}
+      <div class="desr"><span class="tlk">QNH</span><span class="desc2">${step('qnh', -1, 'QNH minus 1')}<input class="num" id="desQnh" inputmode="numeric" value="${P.qnh}"><span class="unit">hPa</span>${step('qnh', 1, 'QNH plus 1')}</span></div>
+      <div class="desr"><span class="tlk">${ofpEsc(arr) || 'Field'} elev</span><span class="desc2">${step('elev', -10, 'Elevation minus 10')}<input class="num" id="desElev" inputmode="numeric" value="${el}"><span class="unit">ft</span>${step('elev', 10, 'Elevation plus 10')}</span></div>
+      <div class="desout"><div><span class="tlk">ALT (QNH)</span><b id="desAlt">—</b></div><div><span class="tlk">Press. ALT</span><b id="desPa">—</b></div></div>
+      <hr class="cfhr">
+      <div class="desr"><span class="tlk">Speed</span><span class="desc2">${step('spd', -5, 'Speed minus 5')}<input class="num" id="desSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span>${step('spd', 5, 'Speed plus 5')}</span></div>
+      <div class="desout"><div><span class="tlk">3° track miles</span><b id="desTm" class="mag">—</b></div><div><small id="desTmW" class="desn"></small></div></div>
+      <div class="desnote" id="desMsg"></div></div>`;
+  }
+  function desCalc(){
+    const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !$('desGps')) return;
+    const P = desSt(), num = id => { const v = parseFloat(($(id) || {}).value); return isNaN(v) ? null : v; };
+    const oat = num('desOat'), qnh = num('desQnh') || 1013, elev = num('desElev') || 0, spd = num('desSpd') || 0;
+    const g = desGps, gAlt = g && g.alt != null ? g.alt * 3.28084 : null;
+    $('desGps').textContent = gAlt != null ? Math.round(gAlt).toLocaleString('en-US') + ' ft' : '—';
+    $('desAcc').textContent = g && g.acc != null ? ' ±' + Math.round(g.acc * 3.28084) + ' ft' : '';
+    $('desMsg').textContent = g && g.err ? g.err : !g ? 'Waiting for GPS…' : gAlt == null ? 'GPS has no altitude yet (needs a cellular iPad with a clear view of the sky)' : '';
+    if (gAlt == null || oat == null){ ['desAlt','desPa','desTm'].forEach(id => $(id).textContent = '—'); $('desIsa').textContent = ''; $('desTmW').textContent = ''; return; }
+    // temperature: true height ≈ indicated × (1 + ISA dev ÷ mean ISA column temp, K); solve for the indicated (QNH) altitude, a few passes
+    let ia = gAlt, dev = 0;
+    for (let k = 0; k < 4; k++){ const pa = ia + (1013.25 - qnh) * 27; dev = oat - isaAt(pa); const tm = 288.15 - 0.0019812 * Math.min(ia, 36089) / 2; ia = gAlt / (1 + dev / tm); }
+    const pa = ia + (1013.25 - qnh) * 27;
+    $('desIsa').textContent = 'ISA ' + (dev >= 0 ? '+' : '−') + Math.abs(Math.round(dev));
+    $('desAlt').textContent = Math.round(ia / 10) * 10 + ' ft';
+    $('desPa').textContent = 'FL' + String(Math.round(pa / 100)).padStart(3, '0');
+    // 3° path: 318 ft per nm above the field, plus 1 nm per 10 kt to slow to 250 kt
+    const h = Math.max(0, ia - elev), path = h / 318.4, slow = Math.max(0, (spd - 250) / 10);
+    $('desTm').textContent = Math.round(path + slow) + ' nm';
+    $('desTmW').textContent = `${path.toFixed(0)} for ${Math.round(h).toLocaleString('en-US')} ft` + (slow ? ` + ${slow.toFixed(1)} to slow to 250` : '');
+  }
+  function desBind(e){
+    desGpsStart();
+    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
+    const put = (k, v) => { if (k === 'oat'){ const df = desOatDef(e); if (df && v === df.oat) delete P.oat[e.id]; else P.oat[e.id] = v; } else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
+    $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', qnh: 'desQnh', elev: 'desElev', spd: 'desSpd'}[k];
+      const v = (parseFloat($(id).value) || 0) + (+b.dataset.d); put(k, v); ofpRender(); });
+    [['desOat','oat'],['desQnh','qnh'],['desElev','elev'],['desSpd','spd']].forEach(([id, k]) => { const i = $(id);
+      i.oninput = () => desCalc(); i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
+    const r = $('ofpOut').querySelector('[data-desreset]'); if (r) r.onclick = () => { delete P.oat[e.id]; save(); ofpRender(); };
+    desCalc();
+  }
   function ldgTopHtml(e){
     const ms = ldgMs(e);
     return `<div class="ldgtop"><div class="tlclk"><span class="tlk" id="ldgK">To LDG</span><b id="ldgCd">--:--:--</b></div>
