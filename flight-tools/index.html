@@ -482,7 +482,12 @@
   .desr .tlk{font-size:11px}
   .desc2{display:flex;align-items:center;gap:6px}
   .desc .desc2 .btn{flex:none;width:32px;min-width:0;min-height:0;height:32px;padding:0;font-size:16px}
-  .desc .num{width:70px;height:32px;font-size:16px;text-align:center}
+  #ofpOut .desc .num{width:58px;height:30px;font-size:14px;text-align:center;flex:none;padding:0 4px}
+  #ofpOut .desc #desQnh{width:76px}
+  #ofpOut .desc .num.desalt{width:92px;font-size:16px}
+  .desc .desgpsb{width:auto !important;padding:0 10px !important;font-size:11px !important}
+  .dtt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 8px;font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
+  .dtt .tlk{font-size:10px}
   .desv b{font-size:18px;font-variant-numeric:tabular-nums}
   .desv small,.desn{color:var(--dim);font-size:11px;margin-left:4px}
   .desr .desn{flex-basis:100%;text-align:right;margin-top:-4px}
@@ -1157,7 +1162,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.60';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.61';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2374,7 +2379,7 @@
     }
     const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
-    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
+    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml() + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
     else if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
       <div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>
@@ -3136,16 +3141,16 @@
   // OFP default temperature: OAT at the top of descent (last waypoint at a cruise level)
   function desOatDef(e){
     const nav = e.data.nav || []; let p = null; nav.forEach(q => { if (/^\d{2,3}$/.test(String(q[2])) && q[4] != null) p = q; });
-    return p ? {oat: Math.round(isaAt(+p[2] * 100) + p[4]), at: p[0]} : null;
+    return p ? {dev: p[4], at: p[0]} : null;   // ISA deviation there; the default temperature follows the current altitude
   }
-  const desSt = () => { ofp.desP = Object.assign({qnh: 1013, spd: 305, elev: {}, oat: {}, alt: null}, ofp.desP || {}); return ofp.desP; };
+  const desSt = () => { const P = ofp.desP = ofp.desP || {}; [['qnh', 1013], ['spd', 305], ['elev', {}], ['oat', {}], ['alt', null]].forEach(([k, v]) => { if (P[k] === undefined) P[k] = v; }); return P; };   // fills defaults in place (keeps one object)
   function desHtml(e){
-    const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : df ? df.oat : 0, arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
+    const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : '', arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
     const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
     return `<div class="card desc"><div class="label">Profile</div>
-      <div class="desr"><span class="tlk">GPS ALT</span><span class="desv"><b id="desGps">—</b><small id="desAcc"></small></span></div>
+      <div class="desr"><span class="tlk">${P.alt != null ? 'ALT (manual)' : 'GPS ALT'}</span><span class="desc2">${P.alt != null ? `<button class="btn small ghost desgpsb" data-desreset="alt">GPS</button>` : ''}<input class="num desalt" id="desAltIn" inputmode="numeric" placeholder="—" value="${P.alt != null ? P.alt : ''}"${P.alt != null ? ' style="color:var(--amber)"' : ''}><span class="unit">ft</span></span><small class="desn" id="desAcc"></small></div>
       <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
-      ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ${df.oat}°</button>` : `OFP at ${ofpEsc(df.at)} (top of descent)`}</div>` : ''}
+      ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)}</button>` : `OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)} (at ${ofpEsc(df.at)}) at this altitude`}</div>` : ''}
       <div class="desr"><span class="tlk">QNH</span><span class="desc2">${step('qnh', -1, 'QNH minus 1')}<input class="num" id="desQnh" inputmode="numeric" value="${P.qnh}"><span class="unit">hPa</span>${step('qnh', 1, 'QNH plus 1')}</span></div>
       <div class="desr"><span class="tlk">${ofpEsc(arr) || 'Field'} elev</span><span class="desc2">${step('elev', -10, 'Elevation minus 10')}<input class="num" id="desElev" inputmode="numeric" value="${el}"><span class="unit">ft</span>${step('elev', 10, 'Elevation plus 10')}</span></div>
       <div class="desout"><div><span class="tlk">ALT (QNH)</span><b id="desAlt">—</b></div><div><span class="tlk">Press. ALT</span><b id="desPa">—</b></div></div>
@@ -3155,13 +3160,16 @@
       <div class="desnote" id="desMsg"></div></div>`;
   }
   function desCalc(){
-    const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !$('desGps')) return;
+    const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !$('desAltIn')) return;
     const P = desSt(), num = id => { const v = parseFloat(($(id) || {}).value); return isNaN(v) ? null : v; };
-    const oat = num('desOat'), qnh = num('desQnh') || 1013, elev = num('desElev') || 0, spd = num('desSpd') || 0;
-    const g = desGps, gAlt = g && g.alt != null ? g.alt * 3.28084 : null;
-    $('desGps').textContent = gAlt != null ? Math.round(gAlt).toLocaleString('en-US') + ' ft' : '—';
-    $('desAcc').textContent = g && g.acc != null ? ' ±' + Math.round(g.acc * 3.28084) + ' ft' : '';
-    $('desMsg').textContent = g && g.err ? g.err : !g ? 'Waiting for GPS…' : gAlt == null ? 'GPS has no altitude yet (needs a cellular iPad with a clear view of the sky)' : '';
+    const df = desOatDef(e), oatSet = P.oat[e.id] != null;
+    let oat = oatSet ? num('desOat') : null; const qnh = num('desQnh') || 1013, elev = num('desElev') || 0, spd = num('desSpd') || 0;
+    const g = desGps, gpsFt = g && g.alt != null ? g.alt * 3.28084 : null, ai = $('desAltIn'), man = P.alt != null;
+    const typed = man ? parseFloat(ai.value) : NaN, gAlt = man ? (isNaN(typed) ? null : typed) : gpsFt;
+    if (!man && document.activeElement !== ai) ai.value = gpsFt != null ? Math.round(gpsFt) : '';
+    $('desAcc').textContent = man ? (gpsFt != null ? 'GPS ' + Math.round(gpsFt).toLocaleString('en-US') + ' ft' : '') : g && g.acc != null ? '±' + Math.round(g.acc * 3.28084) + ' ft' : '';
+    $('desMsg').textContent = man ? '' : g && g.err ? g.err : !g ? 'Waiting for GPS…' : gpsFt == null ? 'GPS has no altitude yet (needs a cellular iPad with a clear view of the sky) — or type one' : '';
+    if (!oatSet && gAlt != null){ oat = Math.round(isaAt(gAlt) + (df ? df.dev : 0)); const oi = $('desOat'); if (document.activeElement !== oi) oi.value = oat; }
     if (gAlt == null || oat == null){ ['desAlt','desPa','desTm'].forEach(id => $(id).textContent = '—'); $('desIsa').textContent = ''; $('desTmW').textContent = ''; return; }
     // temperature: true height ≈ indicated × (1 + ISA dev ÷ mean ISA column temp, K); solve for the indicated (QNH) altitude, a few passes
     let ia = gAlt, dev = 0;
@@ -3175,15 +3183,40 @@
     $('desTm').textContent = Math.round(path + slow) + ' nm';
     $('desTmW').textContent = `${path.toFixed(0)} for ${Math.round(h).toLocaleString('en-US')} ft` + (slow ? ` + ${slow.toFixed(1)} to slow to 250` : '');
   }
+  // time-based profile: speed schedule by distance to touchdown → time left ↔ distance ↔ altitude on a 3° path (318 ft/nm above the field)
+  const DES_SCHED = [[4, 145], [8, 150], [15, 180], [20, 220], [40, 250], [Infinity, 300]];
+  function desDistFor(min){   // minutes to touchdown → nm, flying the schedule
+    let d = 0, t = 0, from = 0;
+    for (const [to, kt] of DES_SCHED){ const seg = (to - from) / kt * 60; if (t + seg >= min) return d + (min - t) * kt / 60; t += seg; d = to; from = to; }
+    return d;
+  }
+  function desTimeHtml(){
+    const rows = [2, 4, 6, 8, 10, 12, 15, 20];
+    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/220/250/300 kt)</small></div>
+      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div>
+      <div class="dtt"><span class="tlk">Time left</span><span class="tlk">Dist</span><span class="tlk">Alt</span>${rows.map(m => `<span>${m} min</span><span data-dtd="${m}"></span><span data-dta="${m}"></span>`).join('')}</div></div>`;
+  }
+  function desTimeTick(e){
+    if (!$('dtAlt')) return;
+    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, alt = nm => Math.round((el + nm * 318.4) / 100) * 100;
+    document.querySelectorAll('[data-dtd]').forEach(x => { const m = +x.dataset.dtd, d = desDistFor(m); x.textContent = d.toFixed(0) + ' nm'; x.nextElementSibling.textContent = alt(d).toLocaleString('en-US') + ' ft'; });
+    const ms = ldgMs(e), left = ms != null ? (ms - Date.now()) / 60e3 : null;
+    if (left == null || left < 0){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = ''; return; }
+    const d = desDistFor(left); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
+    $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = alt(d).toLocaleString('en-US') + ' ft';
+  }
   function desBind(e){
     desGpsStart();
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
-    const put = (k, v) => { if (k === 'oat'){ const df = desOatDef(e); if (df && v === df.oat) delete P.oat[e.id]; else P.oat[e.id] = v; } else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
+    const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
     $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', qnh: 'desQnh', elev: 'desElev', spd: 'desSpd'}[k];
       const v = (parseFloat($(id).value) || 0) + (+b.dataset.d); put(k, v); ofpRender(); });
     [['desOat','oat'],['desQnh','qnh'],['desElev','elev'],['desSpd','spd']].forEach(([id, k]) => { const i = $(id);
       i.oninput = () => desCalc(); i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
-    const r = $('ofpOut').querySelector('[data-desreset]'); if (r) r.onclick = () => { delete P.oat[e.id]; save(); ofpRender(); };
+    $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt') P.alt = null; else delete P.oat[e.id]; save(); ofpRender(); });
+    const ai = $('desAltIn');   // typing an altitude overrides GPS until "GPS" is tapped
+    ai.oninput = () => { if (P.alt == null && ai.value !== ''){ P.alt = +ai.value || 0; save(); } desCalc(); };
+    ai.onchange = () => { const v = parseFloat(ai.value); if (!isNaN(v)){ P.alt = Math.round(v); save(); ofpRender(); } };
     desCalc();
   }
   function ldgTopHtml(e){
@@ -3212,6 +3245,7 @@
     const sec = Math.floor((ms - Date.now()) / 1000), a = Math.abs(sec);
     cd.textContent = (sec < 0 ? '+' : '') + pad2(Math.floor(a / 3600)) + ':' + pad2(Math.floor(a / 60) % 60) + ':' + pad2(a % 60);
     $('ldgK').textContent = sec < 0 ? 'Since LDG' : 'To LDG';
+    if (Math.floor(Date.now() / 1000) % 5 === 0 || !$('dtAlt') || $('dtAlt').textContent === '—') desTimeTick(e);
     // vs STA: planned landing is STD + taxi + flight time; any later landing arrives that much after the STA (same taxi-in)
     const d = e.data, p = ldgPlanMs(d);
     if (p != null && d.sta && /^\d{4}$/.test(d.sta)){
