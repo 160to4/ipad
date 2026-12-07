@@ -1161,7 +1161,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.62';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.63';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3199,7 +3199,7 @@
     if (!$('dtAlt')) return;
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, spd = +P.spd || 0;
     const ms = ldgMs(e), left = ms != null ? (ms - Date.now()) / 60e3 : null;
-    if (left == null || left < 0){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = ''; return; }
+    if (left == null || left < 0 || left > 40){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = left > 40 ? '(starts at 40 min to LDG)' : ''; return; }   // only from 40 min out
     const d = desDistFor(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
     $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + d * 318.4) / 100) * 100).toLocaleString('en-US') + ' ft';
   }
