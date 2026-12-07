@@ -477,6 +477,7 @@
   #ofpOut .tltrkset .btn[data-trkd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
+  .xsof{margin-left:8px;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tlfc .tlh b{font-size:17px}
   .tlfc.cur .tlh b{color:var(--mag)}
   .tlfn{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -1141,7 +1142,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.58';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.59';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2261,7 +2262,11 @@
     const pzfwV = dz && pzKg != null ? `<span class="new">${up1(pzKg + dz * 1000).toFixed(1)}<small>T</small></span>` : tn(d.pzfw);
     // Extra fuel loaded on top of the plan (per OFP), in 0.1T steps
     const xs = (ofp.xs && ofp.xs[e.id]) || 0;
-    const xsCtl = `<span class="adj" style="margin-left:0"><button data-xs="-1" aria-label="Excess fuel minus 0.1">−</button><input id="ofpXs" inputmode="decimal" value="${xs ? (xs > 0 ? '+' : '') + xs.toFixed(1) : '0.0'}" class="${xs ? 'on' : ''}" aria-label="Excess fuel in tonnes"><button data-xs="1" aria-label="Excess fuel plus"${xsStep() ? '' : ' disabled title="PTOW at RTOW"'}>+</button></span>`;
+    // room for excess fuel: RTOW − PTOW (with any EZFW change, before excess), rounded down to 0.1T
+    const xsRoom = (() => { const pk = d.ptowKg != null ? d.ptowKg : (d.ptow != null ? d.ptow * 1000 : null); if (pk == null) return null;
+      const r = dz > 0 ? rates.add : rates.less, load = dz > 0 && r != null ? dz * r : 0, rt = d.rtowKg != null ? d.rtowKg : 351500;
+      return Math.max(0, Math.floor((rt - (pk + dz * 1000 + load)) / 100) / 10); })();
+    const xsCtl = `<span class="adj" style="margin-left:0"><button data-xs="-1" aria-label="Excess fuel minus 0.1">−</button><input id="ofpXs" inputmode="decimal" value="${xs ? (xs > 0 ? '+' : '') + xs.toFixed(1) : '0.0'}" class="${xs ? 'on' : ''}" aria-label="Excess fuel in tonnes"><button data-xs="1" aria-label="Excess fuel plus"${xsStep() ? '' : ' disabled title="PTOW at RTOW"'}>+</button></span>${xsRoom != null ? `<span class="xsof">of ${xsRoom.toFixed(1)}T</span>` : ''}`;
     const rate = dz > 0 ? rates.add : rates.less;
     const noRate = dz && rate == null;
     const burnKg = dz && !noRate ? (dz > 0 ? dz * rate : -Math.abs(dz) * rate) : 0;
