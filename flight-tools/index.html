@@ -1173,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.68';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.69';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3157,7 +3157,7 @@
     const nav = e.data.nav || []; let p = null; nav.forEach(q => { if (/^\d{2,3}$/.test(String(q[2])) && q[4] != null) p = q; });
     return p ? {dev: p[4], at: p[0]} : null;   // ISA deviation there; the default temperature follows the current altitude
   }
-  const desSt = () => { const P = ofp.desP = ofp.desP || {}; [['qnh', 1013], ['spd', 305], ['elev', {}], ['oat', {}], ['alt', null], ['altOff', null]].forEach(([k, v]) => { if (P[k] === undefined) P[k] = v; }); return P; };   // fills defaults in place (keeps one object)
+  const desSt = () => { const P = ofp.desP = ofp.desP || {}; [['spd', 305], ['elev', {}], ['oat', {}], ['alt', null], ['altOff', null]].forEach(([k, v]) => { if (P[k] === undefined) P[k] = v; }); return P; };   // fills defaults in place (keeps one object)
   function desHtml(e){
     const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : '', arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
     const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
@@ -3166,9 +3166,8 @@
       ${P.alt != null || P.altOff ? `<div class="desnote"><button class="btn small ghost" data-desreset="alt">${P.alt != null ? 'Use GPS' : `Reset cal (${P.altOff > 0 ? '+' : '−'}${Math.abs(P.altOff).toLocaleString('en-US')} ft)`}</button></div>` : ''}
       <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<span class="desmid"><input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span></span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
       ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)}</button>` : `OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)} (at ${ofpEsc(df.at)}) at this altitude`}</div>` : ''}
-      <div class="desr"><span class="tlk">QNH</span><span class="desc2">${step('qnh', -1, 'QNH minus 1')}<span class="desmid"><input class="num" id="desQnh" inputmode="numeric" value="${P.qnh}"><span class="unit">hPa</span></span>${step('qnh', 1, 'QNH plus 1')}</span></div>
       <div class="desr"><span class="tlk">${ofpEsc(arr) || 'Field'} elev</span><span class="desc2">${step('elev', -10, 'Elevation minus 10')}<span class="desmid"><input class="num" id="desElev" inputmode="numeric" value="${el}"><span class="unit">ft</span></span>${step('elev', 10, 'Elevation plus 10')}</span></div>
-      <div class="desout"><div><span class="tlk">ALT (QNH)</span><b id="desAlt">—</b></div><div><span class="tlk">Press. ALT</span><b id="desPa">—</b></div></div>
+      <div class="desout"><div><span class="tlk">Est. altimeter</span><b id="desAlt">—</b></div><div><span class="tlk">FL</span><b id="desPa">—</b></div></div>
       <hr class="cfhr">
       <div class="desr"><span class="tlk">Speed</span><span class="desc2">${step('spd', -5, 'Speed minus 5')}<span class="desmid"><input class="num" id="desSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span></span>${step('spd', 5, 'Speed plus 5')}</span></div>
       <div class="desout"><div><span class="tlk">3° track miles</span><b id="desTm" class="mag">—</b></div><div><small id="desTmW" class="desn"></small></div></div>
@@ -3178,7 +3177,7 @@
     const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !$('desAltIn')) return;
     const P = desSt(), num = id => { const v = parseFloat(($(id) || {}).value); return isNaN(v) ? null : v; };
     const df = desOatDef(e), oatSet = P.oat[e.id] != null;
-    let oat = oatSet ? num('desOat') : null; const qnh = num('desQnh') || 1013, elev = num('desElev') || 0, spd = num('desSpd') || 0;
+    let oat = oatSet ? num('desOat') : null; const qnh = 1013.25, elev = num('desElev') || 0, spd = num('desSpd') || 0;
     const g = desGps, gpsFt = g && g.alt != null ? g.alt * 3.28084 : null, ai = $('desAltIn'), man = P.alt != null;
     const off = +P.altOff || 0, typed = man ? parseFloat(ai.value) : NaN, gAlt = man ? (isNaN(typed) ? null : typed) : gpsFt != null ? gpsFt + off : null;
     if (!man && document.activeElement !== ai) ai.value = gAlt != null ? Math.round(gAlt) : '';
@@ -3227,9 +3226,9 @@
     const ph = $('ofpOut').querySelector('.desph'); if (ph) ph.onclick = () => ofpKeep(ph, '.desph', () => { desOpen = desFold(); ofpRender(); });
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
     const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
-    $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', qnh: 'desQnh', elev: 'desElev', spd: 'desSpd'}[k];
+    $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', elev: 'desElev', spd: 'desSpd'}[k];
       const v = (parseFloat($(id).value) || 0) + (+b.dataset.d); put(k, v); ofpRender(); });
-    [['desOat','oat'],['desQnh','qnh'],['desElev','elev'],['desSpd','spd'],['dtSpd','spd']].forEach(([id, k]) => { const i = $(id); if (!i) return;
+    [['desOat','oat'],['desElev','elev'],['desSpd','spd'],['dtSpd','spd']].forEach(([id, k]) => { const i = $(id); if (!i) return;
       i.oninput = () => { if (k === 'spd'){ const o = $(id === 'dtSpd' ? 'desSpd' : 'dtSpd'); if (o) o.value = i.value; const v = parseFloat(i.value); if (!isNaN(v)) P.spd = v; desTimeTick(e); } desCalc(); }; i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
     $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt'){ P.alt = null; P.altOff = null; } else delete P.oat[e.id]; save(); ofpRender(); });
     // typing an altitude: with GPS → calibrates it (keeps following GPS, offset by the difference); without GPS → a fixed manual altitude
