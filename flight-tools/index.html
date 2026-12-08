@@ -484,8 +484,9 @@
   .desprof.desmin .desph{margin:0}
   .desr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;flex-wrap:wrap;margin:2px 0}
   .desr .tlk{font-size:11px}
-  .desc2{display:grid;grid-template-columns:26px 66px 30px 26px;align-items:center;justify-items:center;gap:4px}   /* −, box, unit, + : same columns on every row */
-  .desc2 .unit{justify-self:start;font-size:11px}
+  .desc2{display:grid;grid-template-columns:26px 104px 26px;align-items:center;gap:4px}   /* −, box + unit (centred), + : same columns on every row */
+  .desmid{display:flex;align-items:center;justify-content:center;gap:3px}   /* −, box, unit, + : same columns on every row */
+  .desc2 .unit{font-size:11px}
   .desc .desc2 .btn{flex:none;width:26px;min-width:0;min-height:0;height:26px;padding:0;font-size:14px}
   #ofpOut .desc .num{width:66px;height:26px;font-size:13px;text-align:center;flex:none;padding:0 2px}
   #ofpOut .desc .num.desalt{font-size:14px}
@@ -1172,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.67';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.68';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3161,15 +3162,15 @@
     const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : '', arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
     const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
     return `<div class="card desc desprof${desFold() ? ' desmin' : ''}"><div class="label desph">Profile<span class="desst" id="desSt"></span><span class="rtach">${desFold() ? '▸' : '▾'}</span></div><div class="desbody">
-      <div class="desr"><span class="tlk">${P.alt != null ? 'ALT (manual)' : P.altOff ? 'GPS ALT (cal)' : 'GPS ALT'}</span><span class="desc2"><span></span><input class="num desalt" id="desAltIn" inputmode="numeric" placeholder="—" value="${P.alt != null ? P.alt : ''}"${P.alt != null || P.altOff ? ' style="color:var(--amber)"' : ''}><span class="unit">ft</span><span></span></span><small class="desn" id="desAcc"></small></div>
+      <div class="desr"><span class="tlk">${P.alt != null ? 'ALT (manual)' : P.altOff ? 'GPS ALT (cal)' : 'GPS ALT'}</span><span class="desc2"><span></span><span class="desmid"><input class="num desalt" id="desAltIn" inputmode="numeric" placeholder="—" value="${P.alt != null ? P.alt : ''}"${P.alt != null || P.altOff ? ' style="color:var(--amber)"' : ''}><span class="unit">ft</span></span><span></span></span><small class="desn" id="desAcc"></small></div>
       ${P.alt != null || P.altOff ? `<div class="desnote"><button class="btn small ghost" data-desreset="alt">${P.alt != null ? 'Use GPS' : `Reset cal (${P.altOff > 0 ? '+' : '−'}${Math.abs(P.altOff).toLocaleString('en-US')} ft)`}</button></div>` : ''}
-      <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
+      <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<span class="desmid"><input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span></span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
       ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)}</button>` : `OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)} (at ${ofpEsc(df.at)}) at this altitude`}</div>` : ''}
-      <div class="desr"><span class="tlk">QNH</span><span class="desc2">${step('qnh', -1, 'QNH minus 1')}<input class="num" id="desQnh" inputmode="numeric" value="${P.qnh}"><span class="unit">hPa</span>${step('qnh', 1, 'QNH plus 1')}</span></div>
-      <div class="desr"><span class="tlk">${ofpEsc(arr) || 'Field'} elev</span><span class="desc2">${step('elev', -10, 'Elevation minus 10')}<input class="num" id="desElev" inputmode="numeric" value="${el}"><span class="unit">ft</span>${step('elev', 10, 'Elevation plus 10')}</span></div>
+      <div class="desr"><span class="tlk">QNH</span><span class="desc2">${step('qnh', -1, 'QNH minus 1')}<span class="desmid"><input class="num" id="desQnh" inputmode="numeric" value="${P.qnh}"><span class="unit">hPa</span></span>${step('qnh', 1, 'QNH plus 1')}</span></div>
+      <div class="desr"><span class="tlk">${ofpEsc(arr) || 'Field'} elev</span><span class="desc2">${step('elev', -10, 'Elevation minus 10')}<span class="desmid"><input class="num" id="desElev" inputmode="numeric" value="${el}"><span class="unit">ft</span></span>${step('elev', 10, 'Elevation plus 10')}</span></div>
       <div class="desout"><div><span class="tlk">ALT (QNH)</span><b id="desAlt">—</b></div><div><span class="tlk">Press. ALT</span><b id="desPa">—</b></div></div>
       <hr class="cfhr">
-      <div class="desr"><span class="tlk">Speed</span><span class="desc2">${step('spd', -5, 'Speed minus 5')}<input class="num" id="desSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span>${step('spd', 5, 'Speed plus 5')}</span></div>
+      <div class="desr"><span class="tlk">Speed</span><span class="desc2">${step('spd', -5, 'Speed minus 5')}<span class="desmid"><input class="num" id="desSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span></span>${step('spd', 5, 'Speed plus 5')}</span></div>
       <div class="desout"><div><span class="tlk">3° track miles</span><b id="desTm" class="mag">—</b></div><div><small id="desTmW" class="desn"></small></div></div>
       <div class="desnote" id="desMsg"></div></div></div>`;
   }
@@ -3210,7 +3211,7 @@
   function desTimeHtml(){
     const P = desSt();
     return `<div class="card desc dest"><div class="label">Time profile</div>
-      <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
+      <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><span class="desmid"><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span></span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
       <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
   function desTimeTick(e){
@@ -3265,11 +3266,13 @@
     cd.textContent = (sec < 0 ? '+' : '') + pad2(Math.floor(a / 3600)) + ':' + pad2(Math.floor(a / 60) % 60) + ':' + pad2(a % 60);
     $('ldgK').textContent = sec < 0 ? 'Since LDG' : 'To LDG';
     if (Math.floor(Date.now() / 1000) % 5 === 0 || !$('dtAlt') || $('dtAlt').textContent === '—') desTimeTick(e);
-    // vs STA: planned landing is STD + taxi + flight time; any later landing arrives that much after the STA (same taxi-in)
-    const d = e.data, p = ldgPlanMs(d);
-    if (p != null && d.sta && /^\d{4}$/.test(d.sta)){
-      const diff = Math.round((ms - p) / 60e3), sta = new Date(Date.UTC(2000, 0, 1, +d.sta.slice(0, 2), +d.sta.slice(2)) + diff * 60e3);
-      $('ldgSta').innerHTML = `<span>ARR ${pad2(sta.getUTCHours())}:${pad2(sta.getUTCMinutes())}Z</span> <span class="${diff > 0 ? 'late' : diff < 0 ? 'early' : ''}">${diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) + ' min vs STA' : 'on STA'}</span>`;
+    // STA and the landing time's difference from it (minutes)
+    const d = e.data;
+    if (d.sta && /^\d{4}$/.test(d.sta)){
+      const b0 = new Date(ms); let staMs = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), +d.sta.slice(0, 2), +d.sta.slice(2));
+      if (staMs - ms > 12 * 3600e3) staMs -= 864e5; else if (ms - staMs > 12 * 3600e3) staMs += 864e5;
+      const diff = Math.round((ms - staMs) / 60e3);
+      $('ldgSta').innerHTML = `<span>STA ${d.sta.slice(0, 2)}:${d.sta.slice(2)}Z</span> <span class="${diff > 0 ? 'late' : diff < 0 ? 'early' : ''}">${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}</span>`;
     }
   }
 
