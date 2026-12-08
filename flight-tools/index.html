@@ -478,6 +478,10 @@
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
   .card.desc{margin:10px 0}
+  .desph{cursor:pointer;display:flex;align-items:center;gap:8px}
+  .desst{color:var(--amber);font-size:10px;letter-spacing:.04em;margin-left:auto}
+  .desprof.desmin .desbody{display:none}
+  .desprof.desmin .desph{margin:0}
   .desr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;flex-wrap:wrap}
   .desr .tlk{font-size:11px}
   .desc2{display:flex;align-items:center;gap:6px}
@@ -1161,7 +1165,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.64';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.65';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3128,11 +3132,14 @@
   }
   const zHM = ms => { const d = new Date(ms); return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); };
   // ---------- DES mode (tap LDG again): GPS altitude → temperature/QNH-corrected altitude and FL, 3° profile track miles
-  let desGps = null, desWatch = null;
+  let desGps = null, desWatch = null, desOpen = null;   // desOpen: null = automatic (folded while there's no GPS altitude), true/false = tapped
+  const desHasAlt = () => (ofp.desP && ofp.desP.alt != null) || !!(desGps && desGps.alt != null);
+  const desFold = () => desOpen != null ? !desOpen : !desHasAlt();
   function desGpsStart(){
     if (desWatch != null || !navigator.geolocation) return;
-    desWatch = navigator.geolocation.watchPosition(p => { desGps = {alt: p.coords.altitude, acc: p.coords.altitudeAccuracy, gs: p.coords.speed, t: Date.now()}; desCalc(); },
-      err => { desGps = {err: err.code === 1 ? 'Location not allowed — Settings › Privacy › Location' : 'No GPS fix'}; desCalc(); },
+    const upd = () => { const c = document.querySelector('.desprof'); if (c && c.classList.contains('desmin') !== desFold()) ofpRender(); else desCalc(); };
+    desWatch = navigator.geolocation.watchPosition(p => { desGps = {alt: p.coords.altitude, acc: p.coords.altitudeAccuracy, gs: p.coords.speed, t: Date.now()}; upd(); },
+      err => { desGps = {err: err.code === 1 ? 'Location not allowed — Settings › Privacy › Location' : 'No GPS fix'}; upd(); },
       {enableHighAccuracy: true, maximumAge: 2000, timeout: 30000});
   }
   function desGpsStop(){ if (desWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(desWatch); desWatch = null; }
@@ -3146,7 +3153,7 @@
   function desHtml(e){
     const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : '', arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
     const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
-    return `<div class="card desc"><div class="label">Profile</div>
+    return `<div class="card desc desprof${desFold() ? ' desmin' : ''}"><div class="label desph">Profile<span class="desst" id="desSt"></span><span class="rtach">${desFold() ? '▸' : '▾'}</span></div><div class="desbody">
       <div class="desr"><span class="tlk">${P.alt != null ? 'ALT (manual)' : 'GPS ALT'}</span><span class="desc2">${P.alt != null ? `<button class="btn small ghost desgpsb" data-desreset="alt">GPS</button>` : ''}<input class="num desalt" id="desAltIn" inputmode="numeric" placeholder="—" value="${P.alt != null ? P.alt : ''}"${P.alt != null ? ' style="color:var(--amber)"' : ''}><span class="unit">ft</span></span><small class="desn" id="desAcc"></small></div>
       <div class="desr"><span class="tlk">Temp</span><span class="desc2">${step('oat', -1, 'Temperature minus 1')}<input class="num" id="desOat" inputmode="numeric" value="${oat}"${P.oat[e.id] != null ? ' style="color:var(--amber)"' : ''}><span class="unit">°C</span>${step('oat', 1, 'Temperature plus 1')}</span><small class="desn" id="desIsa"></small></div>
       ${df ? `<div class="desnote">${P.oat[e.id] != null ? `<button class="btn small ghost" data-desreset="oat">OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)}</button>` : `OFP ISA ${df.dev >= 0 ? '+' : '−'}${Math.abs(df.dev)} (at ${ofpEsc(df.at)}) at this altitude`}</div>` : ''}
@@ -3156,7 +3163,7 @@
       <hr class="cfhr">
       <div class="desr"><span class="tlk">Speed</span><span class="desc2">${step('spd', -5, 'Speed minus 5')}<input class="num" id="desSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span>${step('spd', 5, 'Speed plus 5')}</span></div>
       <div class="desout"><div><span class="tlk">3° track miles</span><b id="desTm" class="mag">—</b></div><div><small id="desTmW" class="desn"></small></div></div>
-      <div class="desnote" id="desMsg"></div></div>`;
+      <div class="desnote" id="desMsg"></div></div></div>`;
   }
   function desCalc(){
     const e = ofp.recent.find(r => r.id === ofp.cur); if (!e || !$('desAltIn')) return;
@@ -3167,6 +3174,7 @@
     const typed = man ? parseFloat(ai.value) : NaN, gAlt = man ? (isNaN(typed) ? null : typed) : gpsFt;
     if (!man && document.activeElement !== ai) ai.value = gpsFt != null ? Math.round(gpsFt) : '';
     $('desAcc').textContent = man ? (gpsFt != null ? 'GPS ' + Math.round(gpsFt).toLocaleString('en-US') + ' ft' : '') : g && g.acc != null ? '±' + Math.round(g.acc * 3.28084) + ' ft' : '';
+    const st = $('desSt'); if (st) st.textContent = man ? 'manual ALT' : gpsFt != null ? '' : g && g.err ? (g.err.startsWith('Location') ? 'location off' : 'no GPS') : 'no GPS';
     $('desMsg').textContent = man ? '' : g && g.err ? g.err : !g ? 'Waiting for GPS…' : gpsFt == null ? 'GPS has no altitude yet (needs a cellular iPad with a clear view of the sky) — or type one' : '';
     if (!oatSet && gAlt != null){ oat = Math.round(isaAt(gAlt) + (df ? df.dev : 0)); const oi = $('desOat'); if (document.activeElement !== oi) oi.value = oat; }
     if (gAlt == null || oat == null){ ['desAlt','desPa','desTm'].forEach(id => $(id).textContent = '—'); $('desIsa').textContent = ''; $('desTmW').textContent = ''; return; }
@@ -3191,7 +3199,7 @@
   }
   function desTimeHtml(){
     const P = desSt();
-    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/180/250, then speed)</small></div>
+    return `<div class="card desc dest"><div class="label">Time profile</div>
       <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
       <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
@@ -3205,6 +3213,7 @@
   }
   function desBind(e){
     desGpsStart();
+    const ph = $('ofpOut').querySelector('.desph'); if (ph) ph.onclick = () => ofpKeep(ph, '.desph', () => { desOpen = desFold(); ofpRender(); });
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
     const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
     $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', qnh: 'desQnh', elev: 'desElev', spd: 'desSpd'}[k];
