@@ -1165,7 +1165,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.65';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.66';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3191,11 +3191,13 @@
     $('desTmW').textContent = `${path.toFixed(0)} for ${Math.round(h).toLocaleString('en-US')} ft` + (slow ? ` + ${slow.toFixed(1)} to slow to 250` : '');
   }
   // time-based profile: speed schedule by distance to touchdown → time left ↔ distance ↔ altitude on a 3° path (318 ft/nm above the field)
-  const DES_SCHED = [[4, 145], [8, 150], [15, 180], [20, 180], [40, 250], [Infinity, 300]];
-  function desDistFor(min, spd){   // minutes to touchdown → nm; beyond 40 nm at the selected speed (and no segment faster than it)
-    let d = 0, t = 0, from = 0;
-    for (const [to, k0] of DES_SCHED){ const kt = spd ? (to === Infinity ? spd : Math.min(k0, spd)) : k0; const seg = (to - from) / kt * 60; if (t + seg >= min) return d + (min - t) * kt / 60; t += seg; d = to; from = to; }
-    return d;
+  // time profile, anchored on 10 min / 40 nm / 10,000 ft:
+  //   0–8 nm at 145/150 kt, altitude = nm × 300 · 8–40 nm a straight line (in time) up to 10 min / 40 nm / 10,000 ft · beyond 40 nm the selected speed on 3° (318 ft/nm)
+  const DES_T8 = 4 / 145 * 60 + 4 / 150 * 60;   // 3.26 min to 8 nm
+  function desProf(min, spd){   // minutes to touchdown → [nm, ft above the field]
+    if (min <= DES_T8){ const t4 = 4 / 145 * 60, d = min <= t4 ? min * 145 / 60 : 4 + (min - t4) * 150 / 60; return [d, Math.round(d) * 300]; }
+    if (min <= 10){ const k = (min - DES_T8) / (10 - DES_T8); return [8 + 32 * k, 2400 + 7600 * k]; }
+    const d = 40 + (min - 10) * (spd || 300) / 60; return [d, 10000 + (d - 40) * 318.4];
   }
   function desTimeHtml(){
     const P = desSt();
@@ -3208,8 +3210,8 @@
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, spd = +P.spd || 0;
     const ms = ldgMs(e), left = ms != null ? (ms - Date.now()) / 60e3 : null;
     if (left == null || left < 0 || left > 40){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = left > 40 ? '(starts at 40 min to LDG)' : ''; return; }   // only from 40 min out
-    const d = desDistFor(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
-    $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + d * 318.4) / 100) * 100).toLocaleString('en-US') + ' ft';
+    const [d, h] = desProf(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
+    $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + h) / 100) * 100).toLocaleString('en-US') + ' ft';
   }
   function desBind(e){
     desGpsStart();
