@@ -1161,7 +1161,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.63';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.64';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3183,7 +3183,7 @@
     $('desTmW').textContent = `${path.toFixed(0)} for ${Math.round(h).toLocaleString('en-US')} ft` + (slow ? ` + ${slow.toFixed(1)} to slow to 250` : '');
   }
   // time-based profile: speed schedule by distance to touchdown → time left ↔ distance ↔ altitude on a 3° path (318 ft/nm above the field)
-  const DES_SCHED = [[4, 145], [8, 150], [15, 180], [20, 220], [40, 250], [Infinity, 300]];
+  const DES_SCHED = [[4, 145], [8, 150], [15, 180], [20, 180], [40, 250], [Infinity, 300]];
   function desDistFor(min, spd){   // minutes to touchdown → nm; beyond 40 nm at the selected speed (and no segment faster than it)
     let d = 0, t = 0, from = 0;
     for (const [to, k0] of DES_SCHED){ const kt = spd ? (to === Infinity ? spd : Math.min(k0, spd)) : k0; const seg = (to - from) / kt * 60; if (t + seg >= min) return d + (min - t) * kt / 60; t += seg; d = to; from = to; }
@@ -3191,7 +3191,7 @@
   }
   function desTimeHtml(){
     const P = desSt();
-    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/220/250, then speed)</small></div>
+    return `<div class="card desc dest"><div class="label">Time profile <small class="desn">(145/150/180/180/250, then speed)</small></div>
       <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
       <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
