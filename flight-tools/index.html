@@ -1173,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.70';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.71';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3199,28 +3199,18 @@
     $('desTmW').textContent = `${path.toFixed(0)} for ${Math.round(h).toLocaleString('en-US')} ft` + (slow ? ` + ${slow.toFixed(1)} to slow to 250` : '');
   }
   // time-based profile: speed schedule by distance to touchdown → time left ↔ distance ↔ altitude on a 3° path (318 ft/nm above the field)
-  // time profile, anchored on 10 min / 40 nm / 10,000 ft:
-  //   0–8 nm at 145/150 kt, altitude = nm × 300 · 8–40 nm a straight line (in time) up to 10 min / 40 nm / 10,000 ft · beyond 40 nm the selected speed on 3° (318 ft/nm)
+  // time profile, anchored on 10 min / 40 nm / 10,000 ft and 30 min / FL360:
+  //   0–8 nm at 145/150 kt, altitude = nm × 300 · 8–40 nm a straight line (in time) up to 10 min / 40 nm / 10,000 ft · beyond: 1,300 ft per min, distance on 3° (318 ft/nm)
   const DES_T8 = 4 / 145 * 60 + 4 / 150 * 60;   // 3.26 min to 8 nm
   function desProf(min, spd){   // minutes to touchdown → [nm, ft above the field]
     if (min <= DES_T8){ const t4 = 4 / 145 * 60, d = min <= t4 ? min * 145 / 60 : 4 + (min - t4) * 150 / 60; return [d, Math.round(d) * 300]; }
     if (min <= 10){ const k = (min - DES_T8) / (10 - DES_T8); return [8 + 32 * k, 2400 + 7600 * k]; }
-    // beyond 40 nm: the speed is IAS — fly it as TAS for the altitude on the path (ISA, no wind), Mach capped at .84
-    let d = 40, t = 10; const kias = spd || 300;
-    while (t < min && d < 400){ const tas = desTas(kias, 10000 + (d - 40) * 318.4); t += 0.1 / tas * 60; d += 0.1; }
-    return [d, 10000 + (d - 40) * 318.4];
-  }
-  function desTas(kcas, ft){   // CAS → TAS in the ISA, Mach limited to 0.84
-    const h = Math.max(0, ft), th = Math.max(216.65, 288.15 - 0.0019812 * h) / 288.15;
-    const dl = h < 36089 ? Math.pow(1 - 6.8756e-6 * h, 5.2559) : 0.22336 * Math.exp(-(h - 36089) / 20806);
-    const qc = Math.pow(1 + 0.2 * Math.pow(kcas / 661.47, 2), 3.5) - 1;
-    const m = Math.min(0.84, Math.sqrt(5 * (Math.pow(qc / dl + 1, 2 / 7) - 1)));
-    return m * 661.47 * Math.sqrt(th);
+    // beyond 40 nm: anchored on 30 min = FL360 → 1,300 ft per minute; distance on 3° (318 ft/nm)
+    const h = 10000 + (min - 10) * 1300; return [40 + (h - 10000) / 318.4, h];
   }
   function desTimeHtml(){
     const P = desSt();
     return `<div class="card desc dest"><div class="label">Time profile</div>
-      <div class="desr"><span class="tlk">Speed</span><span class="desc2"><button class="btn small" data-desk="spd" data-d="-5" aria-label="Speed minus 5">−</button><span class="desmid"><input class="num" id="dtSpd" inputmode="numeric" value="${P.spd}"><span class="unit">kt</span></span><button class="btn small" data-desk="spd" data-d="5" aria-label="Speed plus 5">+</button></span></div>
       <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
   function desTimeTick(e){
