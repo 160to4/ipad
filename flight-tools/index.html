@@ -1173,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.69';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.70';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3205,7 +3205,17 @@
   function desProf(min, spd){   // minutes to touchdown → [nm, ft above the field]
     if (min <= DES_T8){ const t4 = 4 / 145 * 60, d = min <= t4 ? min * 145 / 60 : 4 + (min - t4) * 150 / 60; return [d, Math.round(d) * 300]; }
     if (min <= 10){ const k = (min - DES_T8) / (10 - DES_T8); return [8 + 32 * k, 2400 + 7600 * k]; }
-    const d = 40 + (min - 10) * (spd || 300) / 60; return [d, 10000 + (d - 40) * 318.4];
+    // beyond 40 nm: the speed is IAS — fly it as TAS for the altitude on the path (ISA, no wind), Mach capped at .84
+    let d = 40, t = 10; const kias = spd || 300;
+    while (t < min && d < 400){ const tas = desTas(kias, 10000 + (d - 40) * 318.4); t += 0.1 / tas * 60; d += 0.1; }
+    return [d, 10000 + (d - 40) * 318.4];
+  }
+  function desTas(kcas, ft){   // CAS → TAS in the ISA, Mach limited to 0.84
+    const h = Math.max(0, ft), th = Math.max(216.65, 288.15 - 0.0019812 * h) / 288.15;
+    const dl = h < 36089 ? Math.pow(1 - 6.8756e-6 * h, 5.2559) : 0.22336 * Math.exp(-(h - 36089) / 20806);
+    const qc = Math.pow(1 + 0.2 * Math.pow(kcas / 661.47, 2), 3.5) - 1;
+    const m = Math.min(0.84, Math.sqrt(5 * (Math.pow(qc / dl + 1, 2 / 7) - 1)));
+    return m * 661.47 * Math.sqrt(th);
   }
   function desTimeHtml(){
     const P = desSt();
