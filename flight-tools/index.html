@@ -1173,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.72';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.73';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3130,10 +3130,10 @@
   const ftMin = d => d.ft ? (+d.ft.split('.')[0]) * 60 + (+d.ft.split('.')[1]) : null;
   function ldgPlanMs(d){ const s0 = stdMs(d), f = ftMin(d); return s0 == null || f == null ? null : s0 + ((crOfp.taxi != null ? crOfp.taxi : 15) + f) * 60e3; }
   // landing time: set by hand on LDG › actual T/O (set on CRZ) + flight time + ADJ › planned (STD + taxi + flight time)
-  // landing time: the FMC shows whole minutes (09:05 = anywhere in 09:05:00–09:05:59), so count to the middle of the minute (09:05:30) — halves the worst case to ±30 s
+  // landing time: the FMC shows whole minutes (09:05 = 09:05:00–09:05:59); count to the start of the minute (09:05:00) — 0–60 s early, never late
   function ldgMs(e){
     const set = (ofp.ldgT || {})[e.id], v = set != null ? set : ldgAutoMs(e);
-    return v == null ? null : Math.floor(v / 60e3) * 60e3 + 30e3;
+    return v == null ? null : Math.floor(v / 60e3) * 60e3;
   }
   function ldgAutoMs(e){
     const to = (ofp.tlTo || {})[e.id], f = ftMin(e.data);
