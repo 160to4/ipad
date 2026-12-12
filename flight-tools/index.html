@@ -1173,7 +1173,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.71';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.72';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2786,7 +2786,7 @@
     if (lms != null){
       const rem = (lms - now) / 1000; $('tlRem').textContent = tlHMS(Math.max(0, rem)).slice(0, -3);
       if (lp != null && od.sta && /^\d{4}$/.test(od.sta)){
-        const late = Math.round((lms - lp) / 60e3), sta = new Date(Date.UTC(2000, 0, 1, +od.sta.slice(0, 2), +od.sta.slice(2)) + late * 60e3);
+        const late = Math.round((Math.floor(lms / 60e3) * 60e3 - lp) / 60e3), sta = new Date(Date.UTC(2000, 0, 1, +od.sta.slice(0, 2), +od.sta.slice(2)) + late * 60e3);
         $('tlArr').innerHTML = `<span>ARR ${pad2(sta.getUTCHours())}:${pad2(sta.getUTCMinutes())}Z</span> <span class="${late > 0 ? 'late' : late < 0 ? 'early' : ''}">${late ? (late > 0 ? '+' : '−') + Math.abs(late) + ' min' : 'on time'}</span>`;
       }
     }
@@ -3130,8 +3130,10 @@
   const ftMin = d => d.ft ? (+d.ft.split('.')[0]) * 60 + (+d.ft.split('.')[1]) : null;
   function ldgPlanMs(d){ const s0 = stdMs(d), f = ftMin(d); return s0 == null || f == null ? null : s0 + ((crOfp.taxi != null ? crOfp.taxi : 15) + f) * 60e3; }
   // landing time: set by hand on LDG › actual T/O (set on CRZ) + flight time + ADJ › planned (STD + taxi + flight time)
+  // landing time: the FMC shows whole minutes (09:05 = anywhere in 09:05:00–09:05:59), so count to the middle of the minute (09:05:30) — halves the worst case to ±30 s
   function ldgMs(e){
-    const set = (ofp.ldgT || {})[e.id]; return set != null ? set : ldgAutoMs(e);
+    const set = (ofp.ldgT || {})[e.id], v = set != null ? set : ldgAutoMs(e);
+    return v == null ? null : Math.floor(v / 60e3) * 60e3 + 30e3;
   }
   function ldgAutoMs(e){
     const to = (ofp.tlTo || {})[e.id], f = ftMin(e.data);
@@ -3248,7 +3250,7 @@
         <div class="tlarr" id="ldgSta"></div></div></div>`;
   }
   function ldgBind(e){
-    const setMs = ms => { ofp.ldgT = ofp.ldgT || {}; const p = ldgAutoMs(e); if (p != null && ms === p) delete ofp.ldgT[e.id]; else ofp.ldgT[e.id] = ms; store.set('ofp', ofp); $('ldgT').value = zHM(ms); ldgTick(); };
+    const setMs = ms => { ofp.ldgT = ofp.ldgT || {}; const p = ldgAutoMs(e); ms = Math.floor(ms / 60e3) * 60e3; if (p != null && ms === Math.floor(p / 60e3) * 60e3) delete ofp.ldgT[e.id]; else ofp.ldgT[e.id] = ms; store.set('ofp', ofp); $('ldgT').value = zHM(ms); ldgTick(); };
     $('ofpOut').querySelectorAll('[data-ldgt]').forEach(b => b.onclick = () => { const ms = ldgMs(e); if (ms != null) setMs(ms + (+b.dataset.ldgt) * 60e3); });
     bind24($('ldgT'), v => { if (!v || document.activeElement === $('ldgT')) return; const cur = ldgMs(e) || Date.now(), [h, m] = v.split(':').map(Number), b0 = new Date(cur);
       let ms = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), h, m); if (ms - cur > 12 * 3600e3) ms -= 864e5; else if (cur - ms > 12 * 3600e3) ms += 864e5;
@@ -3270,7 +3272,7 @@
     if (d.sta && /^\d{4}$/.test(d.sta)){
       const b0 = new Date(ms); let staMs = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), +d.sta.slice(0, 2), +d.sta.slice(2));
       if (staMs - ms > 12 * 3600e3) staMs -= 864e5; else if (ms - staMs > 12 * 3600e3) staMs += 864e5;
-      const diff = Math.round((ms - staMs) / 60e3);
+      const diff = Math.round((Math.floor(ms / 60e3) * 60e3 - staMs) / 60e3);
       $('ldgSta').innerHTML = `<span>STA ${d.sta.slice(0, 2)}:${d.sta.slice(2)}Z</span> <span class="${diff > 0 ? 'late' : diff < 0 ? 'early' : ''}">${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}</span>`;
     }
   }
