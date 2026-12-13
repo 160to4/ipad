@@ -349,6 +349,14 @@
   .ofpf.route .hl{color:var(--mag);font-weight:600}
   .ofpf .v .hlv,.ofpf .v .hlv small{color:var(--mag)}
   .ofpf.ocdrop.dragon{border-color:var(--mag);background:#2a0f27;outline:2px dashed var(--mag);outline-offset:-4px}
+  .ocv{display:flex;flex-direction:column;gap:6px}
+  .ocrow{display:grid;grid-template-columns:auto minmax(0,1fr) 8px minmax(0,1fr);align-items:center;gap:4px}
+  .ocrow .kl{min-width:66px;margin:0}
+  #ofpOut .num.ocin{width:100%;max-width:70px;min-width:0;height:30px;font-size:15px;text-align:center;padding:0 2px;flex:none}
+  .ocv{min-width:0;width:100%}
+  @media (max-width: 345px){ .ocrow{grid-template-columns:minmax(0,1fr) 8px minmax(0,1fr);row-gap:2px} .ocrow .kl{grid-column:1/-1;min-width:0;font-size:9px} }
+  .ocsl{color:var(--dim)}
+  .ocbtn.occam{font-size:20px;padding:0 10px;min-height:34px}
   .ocbtn.ock{display:flex;width:max-content;margin:8px 0 0;text-transform:none;letter-spacing:0;font-size:12px;min-height:26px}
   .ocbtn{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;margin-left:8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;vertical-align:middle}
   .ocv{margin-right:4px;font-size:14px;display:inline-block;line-height:1.5}
@@ -1200,7 +1208,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.85';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.86';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2304,10 +2312,13 @@
     const planNo = plan ? String(plan).replace(/^(PLAN|OFP)\s*/i, '') : null;
     // OptiClimb figures read from an eWAS screenshot (per OFP)
     const oc = (ofp.oc || {})[e.id];
-    const ocBtn = `<label class="ocbtn${oc ? ' ock' : ''}">${oc ? 'Replace' : '📷 Add screenshot'}<input type="file" accept="image/*" data-oc="${e.id}" hidden></label>`;
-    const ocV = (oc ? `<span class="ocv"><span class="kl">TGT SPD</span> ${hlB(ofpEsc(oc.tgt || '—'))}<br><span class="kl">SPD RESTR</span> ${hlB(ofpEsc(oc.restr || '—'))}</span>`
-      + (oc.ofpv && plan && !String(oc.ofpv).replace(/^OFP/i, '').startsWith(String(planNo || '').replace(/\D.*$/, '')) ? `<span class="calc" style="color:var(--red)">Screenshot is for ${ofpEsc(oc.ofpv)} — check it matches this OFP</span>` : '')
-      : '') + (oc ? '' : ocBtn) + '<span class="calc" id="ocMsg">or drag a screenshot here</span>';
+    // camera icon under the label reads a screenshot; the boxes can also be typed into (a screenshot fills them)
+    const ocBtn = `<label class="ocbtn ock occam" aria-label="Read an OptiClimb screenshot">📷<input type="file" accept="image/*" data-oc="${e.id}" hidden></label>`;
+    const ocPart = (v, i) => (String(v || '').split(/\s*\/\s*/)[i] || '');
+    const ocBox = (k, i) => `<input class="num ocin${brief ? ' hlin' : ''}" data-ock="${k}" data-oci="${i}" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" value="${ofpEsc(ocPart(oc && oc[k], i))}">`;
+    const ocV = `<span class="ocv"><span class="ocrow"><span class="kl">TGT SPD</span>${ocBox('tgt', 0)}<span class="ocsl">/</span>${ocBox('tgt', 1)}</span><span class="ocrow"><span class="kl">SPD RESTR</span>${ocBox('restr', 0)}<span class="ocsl">/</span>${ocBox('restr', 1)}</span></span>`
+      + (oc && oc.ofpv && plan && !String(oc.ofpv).replace(/^OFP/i, '').startsWith(String(planNo || '').replace(/\D.*$/, '')) ? `<span class="calc" style="color:var(--red)">Screenshot is for ${ofpEsc(oc.ofpv)} — check it matches this OFP</span>` : '')
+      + '<span class="calc" id="ocMsg"></span>';
     const toMin = t => +t.slice(0,2) * 60 + +t.slice(2,4);
     const hm = m => Math.floor(m / 60) + ':' + pad2(m % 60);
     const blk = d.std && d.sta ? ((toMin(d.sta) - toMin(d.std)) + 1440) % 1440 : null;          // block time (annotator: BLK)
@@ -2472,7 +2483,7 @@
         ${ofpField('Excess fuel', xsCtl)}
         ${fitV == null ? ofpField('Fuel in tanks', null) : `<div class="ofpf zfwf"><div class="k">Fuel in tanks</div><div class="v">${fitV}</div><div class="k">Discrepancy</div><div class="v">${fitNowT != null ? `${Math.round(0.005 * fitNowT * 1000 + 1433).toLocaleString('en-US').replace(/,/g, ' ')}<small> KG</small>` : '—'}</div></div>`}
         ${ofpField('Burn +/-', ba)}
-        ${ofpField('OptiClimb' + (oc ? ocBtn : ''), ocV, false, 'ocdrop')}
+        ${ofpField('OptiClimb' + ocBtn, ocV, false, 'ocdrop')}
         ${ofpField(`Route${d.route1 || d.route ? `<button class="fmcbtn${ofp.fmc ? ' on' : ''}" id="fmcBtn">FMC</button>` : ''}`, d.route1 || d.route ? (ofp.fmc
             ? `<span class="fmc${brief ? ' br' : ''}">${fmcLegs(d.route1 || d.route).map(([v, w]) => `<span class="via">${ofpEsc(v)}</span><span class="to">${ofpEsc(w)}</span>`).join('')}</span>`
             : (brief ? routeHighlights(d.route1 || d.route) : ofpEsc(d.route1 || d.route)))
@@ -2611,6 +2622,9 @@
   }
   $('ifmModal').addEventListener('click', ev => { if (ev.target.id === 'ifmModal') $('ifmModal').classList.remove('show'); });
   $('ofpOut').addEventListener('click', ev => { if (ev.target.closest('[data-ifmbrief]')){ ifmOpen(); return; } });
+  $('ofpOut').addEventListener('input', ev => { const b = ev.target.closest && ev.target.closest('[data-ock]'); if (!b) return;   // OptiClimb typed in
+    const k = b.dataset.ock, parts = [...$('ofpOut').querySelectorAll(`[data-ock="${k}"]`)].map(x => x.value.trim().toUpperCase());
+    ofp.oc = ofp.oc || {}; const o = ofp.oc[ofp.cur] = ofp.oc[ofp.cur] || {}; o[k] = parts.some(Boolean) ? parts.join(' / ') : null; store.set('ofp', ofp); });
   $('ofpOut').addEventListener('click', ev => { if (ev.target.id === 'fmcBtn'){ ev.preventDefault();
     ofpKeep(ev.target, '#fmcBtn', () => { ofp.fmc = !ofp.fmc; store.set('ofp', ofp); ofpRender(); }); } });
   // re-render without the page jumping: keep the tapped thing where it was on screen
