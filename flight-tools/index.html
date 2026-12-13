@@ -556,6 +556,7 @@
   #ofpBar .btn.small,body.compact #ofpBar .btn.small,body.compact #view-ofp #ofpBar .nsyncrow .btn.small{min-height:26px;height:26px;font-size:12px;padding:0 10px}
   #ofpBar .ofprecent{height:26px !important;font-size:13px !important}
   #ofpBar .nsyncrow{gap:6px}
+  .ofpwarn{font-size:10px;line-height:1.2;color:var(--amber);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 5px;letter-spacing:.01em}
   #ofpBar .ofpmode{margin-top:2px}
   #ofpBar .ofpmode button,body.compact #ofpBar .ofpmode button{min-height:23px;font-size:11px;padding:1px 0}
   #ofpBar .brtag{font-size:8px}
@@ -814,6 +815,7 @@
 </header>
 <div id="ofpBar" hidden>
     <div class="card ofptop">
+      <div class="ofpwarn">Caution: use only as a supplement to the actual OFP</div>
       <div class="nsyncrow" style="margin-bottom:0">
         <label class="btn small go ofpopen">Open OFP…<input type="file" id="ofpFile" accept="application/pdf,.pdf" hidden></label>
         <select class="num sel dd ofprecent" id="ofpRecent" aria-label="Recent OFPs"></select>
@@ -1188,7 +1190,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.80';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.81';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -1969,7 +1971,8 @@
       if (p <= 6) pl.forEach(l => (o._lines = o._lines || []).push({p, l}));
       if (p <= 60) pl.forEach(l => { const t = l.trim();
         if (/^-?[A-Z0-9]{2,7}\s.*\.\.\.|^[NS]\d\d \d\d\.\d/.test(t)) (o._navL = o._navL || []).push({p, l});   // nav log lines for the Timeline
-        else if (/^[A-Z0-9]{2,7}\s+\d{3}\s+\d{5}\s+[PM]\d\d\b/.test(t)) (o._fwL = o._fwL || []).push(t); });   // FORECAST WIND pages
+        else if (/^[A-Z0-9]{2,7}\s+\d{3}\s+\d{5}\s+[PM]\d\d\b/.test(t)) (o._fwL = o._fwL || []).push(t);
+        if (/EDTO INFORMATION:|^\s*(ENTRY|EXIT)\b|[NSEW]\d{4,5}\.\d\s+[A-Z]{4}\b|EDTO ENROUTE ALTN|STATION WEATHER/.test(l)) (o._edL = o._edL || []).push(l); });   // FORECAST WIND pages · EDTO information
       if (!o.fplPage && (items.some(it => (it.str || '').trim().toUpperCase() === 'ATC FLIGHT PLAN') || ofpLines(items).some(l => /^ATC FLIGHT PLAN$/i.test(l.trim())))) o.fplPage = p;
       if (o.fplPage && (p === o.fplPage || p === o.fplPage + 1)) o._fpl = (o._fpl || '') + ' ' + ofpLines(items).join(' ');
       for (let i = 0; i < items.length; i++){
@@ -2139,7 +2142,22 @@
         if (arrI && pend.n === arrI) done = true;
         pend = null;
       });
-      if (nav.length >= 3){ o.nav = nav; o.navV = 4; }   // [name, ACTM min, FL|CLB|DES, IMT, PDN, wind dir, wind kt, GS, dist, TAS, MSA, VWS]
+      if (nav.length >= 3){ o.nav = nav; o.navV = 4; }
+    }
+    {
+      const L = o._edL || []; delete o._edL; let i0 = L.findIndex(l => /EDTO INFORMATION:/.test(l));
+      if (i0 >= 0){
+        const segs = []; let seg = null, pend = null;
+        for (let i = i0 + 1; i < L.length && i < i0 + 200; i++){
+          const l = L[i];
+          if (/EDTO ENROUTE ALTN|STATION WEATHER/.test(l)) break;
+          if (/^\s*ENTRY\b/.test(l)){ seg = {entry: pend, alts: [], exit: null}; segs.push(seg); pend = null; continue; }
+          if (/^\s*EXIT\b/.test(l)){ if (seg){ seg.exit = pend; seg.alts = seg.alts.filter(a => a !== pend && a !== seg.entry); } seg = null; pend = null; continue; }
+          const m = l.match(/[NSEW]\d{4,5}\.\d\s+([A-Z]{4})\b/);
+          if (m){ if (pend && seg && pend !== m[1] && !seg.alts.includes(pend)) seg.alts.push(pend); if (seg && !seg.alts.includes(m[1])) seg.alts.push(m[1]); pend = m[1]; }
+        }
+        if (segs.length) o.edto = segs;
+      }   // [name, ACTM min, FL|CLB|DES, IMT, PDN, wind dir, wind kt, GS, dist, TAS, MSA, VWS]
     }
     if (o.altnFuel == null) o.altnFuel = after(/ALTN\s+FUEL/, /\b(\d{4,6})\b/);
     if (o.altnHold == null) o.altnHold = after(/ALTN\s+HOLD/, /\b(\d{4,6})\b/);
@@ -2756,18 +2774,25 @@
     tlLast = -2; tlTick(true);
   }
   // What's coming up in the next 30 min: FIR change, VWS ≥ 4, CLB/DES, MSA above 100 (high ground)
-  function tlAlerts(nav, el, rep, firN){
-    const out = []; let lastFl = null, lastWasDes = false;
+  function tlAlerts(nav, el, rep, firN, e, toMs){
+    const out = []; let lastFl = null, lastWasDes = false, nEnt = 0, nExt = 0;
+    const edto = (e && e.data.edto) || [];
     nav.forEach((p, i) => {
       if (rep && rep.has(p.oi != null ? p.oi : i) && p[1] > el && p[1] <= el + 30) out.push([p[1], 'Report to ATC', ofpEsc(p[0].replace(/^-/, ''))]);
       const num = /^\d{3}$/.test(p[2]) ? +p[2] : null, soon = p[1] > el && p[1] <= el + 30;
       if (soon && p[0].startsWith('-')) out.push([p[1], 'FIR change', ofpEsc(tlFir(p[0], firN))]);
+      if (/^ENTRY\d*$/.test(p[0])){ const g = edto[nEnt++]; if (soon) out.push([p[1], 'EDTO entry', g ? `entry <b>${ofpEsc(g.entry || '—')}</b>${g.alts.length ? ` · altn <b>${g.alts.map(ofpEsc).join(' ')}</b>` : ''} · exit <b>${ofpEsc(g.exit || '—')}</b>` : ofpEsc(p[0])]); }
+      if (/^EXIT\d*$/.test(p[0])){ const g = edto[nExt++]; if (soon) out.push([p[1], 'EDTO exit', g && g.exit ? `<b>${ofpEsc(g.exit)}</b>` : ofpEsc(p[0])]); }
       if (soon && p[11] != null && p[11] >= 4) out.push([p[1], 'VWS', `<b class="${p[11] >= 9 ? 'vwsr' : 'vwsy'}">${p[11]}</b> at ${ofpEsc(p[0])}`]);
       if (num != null && lastFl != null && num !== lastFl && soon) out.push([p[1], num > lastFl ? 'CLB' : 'DES', `FL${lastFl} → ${num} at ${ofpEsc(p[0])}`]);
       if (p[2] === 'DES' && !lastWasDes && soon && !out.some(o => o[1] === 'DES' && p[1] - o[0] <= 10)) out.push([p[1], 'DES', `descent by ${ofpEsc(p[0].replace(/^-/, ''))}`]);
       if (soon && p[10] != null && p[10] > 100) out.push([p[1], 'High Ground', `MSA <b class="msahi">${String(p[10]).padStart(3, '0')}</b> at ${ofpEsc(p[0])}`]);
       if (num != null) lastFl = num; lastWasDes = p[2] === 'DES';
     });
+    // crew call times from the rest calculator (UTC minute of day) → minutes since T/O
+    if (toMs != null) (window.fdtCrCalls || []).forEach(c => {
+      const b0 = new Date(toMs); let ms = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), 0, c.min); if (ms < toMs - 3600e3) ms += 864e5;
+      const t = (ms - toMs) / 60e3; if (t > el && t <= el + 30) out.push([t, 'Crew call', `rest ${c.i} · ${pad2(Math.floor(c.min / 60))}:${pad2(c.min % 60)}Z`]); });
     $('tlAl').innerHTML = `<div class="tlk">Next 30 min</div>` + (out.length
       ? out.sort((a, b) => a[0] - b[0]).map(a => `<div class="tla"><span class="tlat">in ${Math.max(0, Math.round(a[0] - el))} min</span><b>${a[1]}</b><span>${a[2]}</span></div>`).join('')
       : '<div class="tla"><span class="dimtxt">Nothing coming up</span></div>');
@@ -2835,7 +2860,7 @@
     // countdown to the next point refreshes every second; the cards only when we pass a point
     const nx = nav[ci + 1];
     if ($('tlFir')){ tlFirDraw(e, nav, el, sec, to, adj, force || ci !== tlLast); tlLast = ci;
-      if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN); return; }
+      if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN, e, to.ms); return; }
     if (force || ci !== tlLast){
       tlLast = ci;
       const cur = ci >= 0 ? nav[ci] : null;
@@ -2849,7 +2874,7 @@
       document.querySelectorAll('#tlList .tlr').forEach(r => { const i = +r.dataset.i; r.classList.toggle('now', i === curOi); r.classList.toggle('next', i === nxOi); r.classList.toggle('nnext', i === nnOi); r.classList.toggle('past', i < curOi); r.classList.toggle('skip', !!dct && i > dct.from && i < dct.to); });
     }
     const tin = $('tlIn'); if (tin && nx) tin.textContent = 'in ' + tlHMS((nx[1] * 60 - sec));
-    if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN);
+    if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN, e, to.ms);
   }
   setInterval(() => { if ($('view-ofp').classList.contains('active')) tlTick(false); }, 1000);
 
@@ -3457,6 +3482,7 @@
     // Call times: each rest has its own "minutes before rest end" (default 10, 0–30 in 5s); only the times are redrawn on −/+
     crCallDraw = () => {
       const bef = crCallGet();
+      window.fdtCrCalls = names.map((_, i) => ({i: i + 1, min: ((b[i+1] - bef[i]) % 1440 + 1440) % 1440}));   // for CRZ "Next 30 min"
       $('crCall').innerHTML = `<div class="callhd"><div class="label">Call at</div><button class="crclr" data-callreset>Reset</button></div>` + names.map((_, i) => `
         <div class="callrow" data-end="${b[i+1]}"><div class="tag" style="background:${colors[i]}">${i+1}</div>
         <span class="cadj"><button data-call="${i}" data-d="-5" aria-label="Call ${i+1} 5 min earlier"${bef[i] >= 30 ? ' disabled' : ''}>−</button><b class="ct">${hhmm(b[i+1] - bef[i])}</b><button data-call="${i}" data-d="5" aria-label="Call ${i+1} 5 min later"${bef[i] <= 0 ? ' disabled' : ''}>+</button></span>
