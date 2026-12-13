@@ -354,7 +354,11 @@
   .ocrow .kl{min-width:66px;margin:0}
   #ofpOut .num.ocin{width:100%;max-width:70px;min-width:0;height:30px;font-size:15px;text-align:center;padding:0 2px;flex:none}
   .ocv{min-width:0;width:100%}
-  @media (max-width: 345px){ .ocrow{grid-template-columns:minmax(0,1fr) 8px minmax(0,1fr);row-gap:2px} .ocrow .kl{grid-column:1/-1;min-width:0;font-size:9px} }
+  /* label lines up with TGT SPD, the camera with SPD RESTR */
+  .ofpf.ocdrop > .k{align-self:start;display:grid;grid-template-rows:30px 30px;row-gap:0;align-items:center;justify-items:start}
+  .ofpf.ocdrop > .k .ocbtn.occam{margin:0;min-height:0;height:30px;display:inline-flex;align-items:center}
+  @media (max-width: 345px){ .ocrow{grid-template-columns:minmax(0,1fr) 8px minmax(0,1fr);row-gap:2px} .ocrow .kl{grid-column:1/-1;min-width:0;font-size:9px}
+    .ofpf.ocdrop > .k{grid-template-rows:47px 47px;align-items:end} .ofpf.ocdrop > .k .ocl{margin-bottom:8px} }
   .ocsl{color:var(--dim)}
   .ocbtn.occam{font-size:20px;padding:0 10px;min-height:34px}
   .ocbtn.ock{display:flex;width:max-content;margin:8px 0 0;text-transform:none;letter-spacing:0;font-size:12px;min-height:26px}
@@ -1208,7 +1212,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.86';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.87';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2483,7 +2487,7 @@
         ${ofpField('Excess fuel', xsCtl)}
         ${fitV == null ? ofpField('Fuel in tanks', null) : `<div class="ofpf zfwf"><div class="k">Fuel in tanks</div><div class="v">${fitV}</div><div class="k">Discrepancy</div><div class="v">${fitNowT != null ? `${Math.round(0.005 * fitNowT * 1000 + 1433).toLocaleString('en-US').replace(/,/g, ' ')}<small> KG</small>` : '—'}</div></div>`}
         ${ofpField('Burn +/-', ba)}
-        ${ofpField('OptiClimb' + ocBtn, ocV, false, 'ocdrop')}
+        ${ofpField('<span class="ocl">OptiClimb</span>' + ocBtn, ocV, false, 'ocdrop')}
         ${ofpField(`Route${d.route1 || d.route ? `<button class="fmcbtn${ofp.fmc ? ' on' : ''}" id="fmcBtn">FMC</button>` : ''}`, d.route1 || d.route ? (ofp.fmc
             ? `<span class="fmc${brief ? ' br' : ''}">${fmcLegs(d.route1 || d.route).map(([v, w]) => `<span class="via">${ofpEsc(v)}</span><span class="to">${ofpEsc(w)}</span>`).join('')}</span>`
             : (brief ? routeHighlights(d.route1 || d.route) : ofpEsc(d.route1 || d.route)))
