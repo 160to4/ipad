@@ -478,6 +478,8 @@
   #ofpOut .tltrkset .btn[data-trkd="0"]{width:auto;padding:0 8px;font-size:11px}
   .tlg .hdg{color:var(--mag);font-weight:600}
   .tlnow .tlh{cursor:pointer}
+  .tledto{font-size:12px;margin:0 0 6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.04);line-height:1.5}
+  .tledto .tlk{margin-right:8px}
   .card.desc{margin:8px 0;padding:8px 10px}
   .desph{cursor:pointer;display:flex;align-items:center;gap:8px}
   .desst{color:var(--amber);font-size:10px;letter-spacing:.04em;margin-left:auto}
@@ -1190,7 +1192,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.81';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.82';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2659,11 +2661,21 @@
   let tlTrkEdit = null;   // point whose TRK −/+ is showing
   let tlTasEdit = null;   // point whose TAS −/+ is showing
   const tlFwOpen = {Now: false, Active: false, Next: false}; const tlOpen = {Now: false, Next: true};   // NOW and NEXT start folded   // NOW card starts folded (name + time); tap it to open   // forecast-wind strip: tap WIND on a card to show/hide
+  // EDTO airports on the ENTRYn / EXITn point (shown on the ACTIVE and NEXT cards)
+  let tlEdto = [];
+  function tlEdtoLine(p){
+    const m = String(p[0]).match(/^(ENTRY|EXIT)(\d*)$/); if (!m) return '';
+    const g = tlEdto[(+m[2] || 1) - 1]; if (!g) return '';
+    return `<div class="tledto"><span class="tlk">EDTO ${m[1] === 'ENTRY' ? 'entry' : 'exit'}</span>${m[1] === 'ENTRY'
+      ? `Entry <b>${ofpEsc(g.entry || '—')}</b>${g.alts.length ? ` · Altn <b>${g.alts.map(ofpEsc).join(' ')}</b>` : ''} · Exit <b>${ofpEsc(g.exit || '—')}</b>`
+      : `Exit <b>${ofpEsc(g.exit || '—')}</b>`}</div>`;
+  }
   function tlCard(lab, p, extra, turn, isRep, act){
     if (!p) return `<div class="tlc"><div class="tlh"><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>—</b><span class="tlx">${extra}</span></div></div>`;
     const cell = (k, v) => `<div><span class="tlk">${k}</span><div class="tlv">${v}</div></div>`;
     const foldable = lab === 'Now' || lab === 'Next', fold = foldable && !tlOpen[lab];
     return `<div class="tlc${lab === 'Active' ? ' tlnext' : ''}${foldable ? ' tlnow' + (fold ? ' fold' : '') : ''}"><div class="tlh"${foldable ? ` data-fold="${lab}"` : ''}><span class="tlk">${lab === 'Now' ? 'Previous' : lab}</span><b>${ofpEsc(p[0])}</b>${p[0].startsWith('-') && tlFirName(p[0]) ? `<span class="tlfir"> (${ofpEsc(tlFirName(p[0]))})</span>` : ''}${isRep ? '<small class="tlrep">(report to ATC)</small>' : ''}<span class="tlx">${extra}</span></div>
+      ${lab === 'Active' || lab === 'Next' ? tlEdtoLine(p) : ''}
       <div class="tlg tlg4">${cell('FL', tlFL(p))}${cell('TEMP', tlTemp(p, true))}${cell('MSA', tlMsa(p))}${cell('VWS', tlVws(p))}</div>
       <div class="tlg tlg3">${`<div class="tltrk" data-trk="${p.oi}">${(() => { const h = act && p[5] != null && act[3] != null ? (() => { const q = act.slice(); q[5] = p[5]; q[6] = p[6]; return tlHdgN(q); })() : null;
         return h == null ? `<span class="tlk">TRK / HDG</span><div class="tlv">${tlTH(p)}</div>`
@@ -2781,8 +2793,8 @@
       if (rep && rep.has(p.oi != null ? p.oi : i) && p[1] > el && p[1] <= el + 30) out.push([p[1], 'Report to ATC', ofpEsc(p[0].replace(/^-/, ''))]);
       const num = /^\d{3}$/.test(p[2]) ? +p[2] : null, soon = p[1] > el && p[1] <= el + 30;
       if (soon && p[0].startsWith('-')) out.push([p[1], 'FIR change', ofpEsc(tlFir(p[0], firN))]);
-      if (/^ENTRY\d*$/.test(p[0])){ const g = edto[nEnt++]; if (soon) out.push([p[1], 'EDTO entry', g ? `entry <b>${ofpEsc(g.entry || '—')}</b>${g.alts.length ? ` · altn <b>${g.alts.map(ofpEsc).join(' ')}</b>` : ''} · exit <b>${ofpEsc(g.exit || '—')}</b>` : ofpEsc(p[0])]); }
-      if (/^EXIT\d*$/.test(p[0])){ const g = edto[nExt++]; if (soon) out.push([p[1], 'EDTO exit', g && g.exit ? `<b>${ofpEsc(g.exit)}</b>` : ofpEsc(p[0])]); }
+      if (/^ENTRY\d*$/.test(p[0])){ const g = edto[nEnt++]; if (soon) out.push([p[1], 'EDTO entry', '']); }
+      if (/^EXIT\d*$/.test(p[0])){ const g = edto[nExt++]; if (soon) out.push([p[1], 'EDTO exit', '']); }
       if (soon && p[11] != null && p[11] >= 4) out.push([p[1], 'VWS', `<b class="${p[11] >= 9 ? 'vwsr' : 'vwsy'}">${p[11]}</b> at ${ofpEsc(p[0])}`]);
       if (num != null && lastFl != null && num !== lastFl && soon) out.push([p[1], num > lastFl ? 'CLB' : 'DES', `FL${lastFl} → ${num} at ${ofpEsc(p[0])}`]);
       if (p[2] === 'DES' && !lastWasDes && soon && !out.some(o => o[1] === 'DES' && p[1] - o[0] <= 10)) out.push([p[1], 'DES', `descent by ${ofpEsc(p[0].replace(/^-/, ''))}`]);
@@ -2859,6 +2871,7 @@
     let ci = -1; nav.forEach((p, i) => { if (p[1] <= el) ci = i; });
     // countdown to the next point refreshes every second; the cards only when we pass a point
     const nx = nav[ci + 1];
+    tlEdto = e.data.edto || [];
     if ($('tlFir')){ tlFirDraw(e, nav, el, sec, to, adj, force || ci !== tlLast); tlLast = ci;
       if (force || Math.floor(sec) % 15 === 0) tlAlerts(nav, el, rep, e.data.firN, e, to.ms); return; }
     if (force || ci !== tlLast){
