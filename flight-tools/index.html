@@ -1188,7 +1188,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.76';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.77';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2352,11 +2352,7 @@
         + (ldg != null ? `<span class="br${ldgChg || burnChg ? ' brline' : ''}">(LDG ${ldgChg ? `${ldg.toFixed(1)}<span class="arrow">→</span><span class="new">${ldgNow.toFixed(1)}</span>` : ldg.toFixed(1)}T)</span>` : '');
       if (burnChg) burnV += lsum([['OFP burn-off', '', (d.burn).toFixed(3)], [dz > 0 ? 'Extra burn (heavier)' : 'Less burn (lighter)', sgn(burnKg), t3(burnKg)]],
         'Burn-off', bNew.toFixed(1), `${(d.burn + burnKg / 1000).toFixed(3)} rounded up`);
-      if (ldgChg){ const r = [['OFP landing fuel', '', ldg.toFixed(1)]];
-        if (xs) r.push(['Excess fuel', sgn(xs), Math.abs(xs).toFixed(1)]);
-        const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) r.push(['Less burn (lighter ZFW)', sgn(lb), Math.abs(lb).toFixed(1)]);
-        if (ldgOff) r.push(['Fuel adjustment', sgn(ldgOff), Math.abs(ldgOff).toFixed(1)]);
-        burnV += lsum(r, 'Landing fuel', ldgNow.toFixed(1)); }
+      // landing fuel changes are worked out on the LDG tab
     }
     // Vref30 table (weight bands in T) → Vref+5 and how much weight can come off before it drops 1kt
     // Vref30 by landing weight band (lower bound, T). 777F table used when the OFP is a B777-200F, otherwise the 300ER one.
@@ -2378,9 +2374,7 @@
     // LDW worked out like a sum on paper: one item per line, figures lined up on the right
     const lmath = (() => {
       if (ldw == null) return '';
-      const f = v => Math.abs(v).toFixed(1), rows = [['EZFW', '', f(zfwNow)]];
-      if (azOff) rows.push(['AZFW adjustment', sgn(azOff), f(azOff)]);
-      rows.push(['OFP landing fuel', '+', f(ldg)]);
+      const f = v => Math.abs(v).toFixed(1), rows = [['AZFW', '', f(azNow)], ['OFP landing fuel', '+', f(ldg)]];
       if (xs) rows.push(['Excess fuel', sgn(xs), f(xs)]);
       const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) rows.push(['Less burn (lighter ZFW)', sgn(lb), f(lb)]);
       if (ldgOff) rows.push(['Fuel adjustment', sgn(ldgOff), f(ldgOff)]);
