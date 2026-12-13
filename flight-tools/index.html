@@ -800,6 +800,12 @@
   /* Modal */
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20}
   .modal.show{display:flex}
+  .modal .box.ifmbox{text-align:left;max-width:420px;max-height:88vh;overflow:auto;padding:14px 16px}
+  .ifmr{display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+  .ifmr .tlk{font-size:10px}
+  .ifmseg button{min-height:34px !important;font-size:12px !important}
+  #ifmBox .num.ifmpw{width:100%;height:34px;font-size:15px;text-align:left;padding:0 10px}
+  [data-ifmbrief]{cursor:default}
   .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:360px;width:90%;text-align:center}
   .modal .box p{margin:0 0 18px}
 </style>
@@ -1153,6 +1159,7 @@
   </div>
 </div>
 
+<div class="modal" id="ifmModal"><div class="box ifmbox" id="ifmBox"></div></div>
 <div class="modal" id="homeModal">
   <div class="box" style="text-align:left">
     <div class="label" style="margin-bottom:8px">Home button — one-time setup</div>
@@ -1192,7 +1199,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.83';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.84';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2129,6 +2136,7 @@
         if (a && nav.length && +a[2] * 60 + +a[3] < nav[nav.length - 1][1]){ done = true; return; }
         if (a){ const tv = t.match(/\.{5}\s+(\d{3})(?:\s+(\d{3})(?=\s+\d\d\.\d))?/); pend = {n: a[1], t: +a[2] * 60 + +a[3], tas: tv ? +tv[1] : null, vws: tv && tv[2] ? +tv[2] : null}; return; }
         const c = pend && t.match(co); if (!c) return;
+        const hg = /^\s*\d{3}\*/.test(c[3]);   // MSA marked with * = high ground (as the annotator uses)
         const k = c[3].replace(/\*/g, ' ').split(/\s+/).filter(Boolean); let i = 0;
         const r = {msa: null, dis: null, fl: '', trk: null, pdn: null, wd: null, ws: null, gs: null};
         if (/^\d{3}$/.test(k[i]) && /^\d{4}$/.test(k[i+1] || '')) r.msa = +k[i++];
@@ -2139,7 +2147,7 @@
         if (/^[PM]\d\d$/.test(k[i])){ r.pdn = (k[i][0] === 'M' ? -1 : 1) * +k[i].slice(1); i++; }
         if (/^\d{5}$/.test(k[i])){ r.wd = +k[i].slice(0, 2) * 10; r.ws = +k[i].slice(2); i++; }   // FWIND: 2-digit direction (tens of degrees) + 3-digit speed, e.g. 27112 = 270°/112
         if (/^\d{3}$/.test(k[i])) r.gs = +k[i++];
-        nav.push([pend.n, pend.t, r.fl, r.trk, r.pdn, r.wd, r.ws, r.gs, r.dis, pend.tas, r.msa, pend.vws]);
+        nav.push([pend.n, pend.t, r.fl, r.trk, r.pdn, r.wd, r.ws, r.gs, r.dis, pend.tas, r.msa, pend.vws, hg]);
         if (arrI && pend.n === arrI) done = true;
         pend = null;
       });
@@ -2281,7 +2289,7 @@
     // Crew: labels sit under "CREW" in the left column, so the boxes get the full right column
     const crewRow = (lab, inner) => `<div class="k crewk">${lab}</div><div class="v crewv">${inner}</div>`;
     const crewHtml = `<div class="ofpf crewf"><div class="k crewhd">Crew <button class="crewclr" id="crewClr">Clear</button><label class="crewclr scanb">Scan<input type="file" accept="image/*" data-scan="crew" hidden></label><span class="calc" id="crewMsg"></span></div>
-      ${crewRow('IFM', cin('ifm', ''))}
+      ${crewRow('<span data-ifmbrief>IFM</span>', cin('ifm', ''))}
       ${crewRow('CS', cin('chief', ''))}
       ${crewRow('LS', cin('ls1', ''))}
       ${crewRow('LS', cin('ls2', ''))}
@@ -2570,6 +2578,38 @@
   });
   $('ofpRecent').addEventListener('change', () => { ofp.cur = $('ofpRecent').value; store.set('ofp', ofp); ofpRender();
     const e = ofp.recent.find(r => r.id === ofp.cur); if (e){ $('ofpMeta').textContent = ''; ofpToRest(e.data); } });
+  // ---------- IFM brief (tap the IFM label in the crew box)
+  // time ranges like the annotator: points within 45 min of each other grouped, start/end rounded out to 5 min, h:mm (duration)
+  function ifmRanges(mins){
+    const t = mins.filter(v => v != null).sort((a, b) => a - b); if (!t.length) return [];
+    const g = [[t[0]]]; for (let i = 1; i < t.length; i++){ if (t[i] - t[i - 1] <= 45) g[g.length - 1].push(t[i]); else g.push([t[i]]); }
+    const f = m => Math.floor(m / 60) + ':' + pad2(m % 60);
+    return g.map(x => { const a = Math.floor(x[0] / 5) * 5, b = Math.ceil(x[x.length - 1] / 5) * 5; return `${f(a)} - ${f(b)} (${f(b - a)})`; });
+  }
+  function ifmOpen(){
+    const e = ofp.recent.find(r => r.id === ofp.cur); if (!e) return;
+    const d = e.data, nav = d.nav || [], st = ((ofp.ifm = ofp.ifm || {})[e.id] = ofp.ifm[e.id] || {});
+    const hasStar = nav.some(p => p.length > 12);
+    const wx = ifmRanges(nav.filter(p => p[11] != null && p[11] >= 4).map(p => p[1]));
+    const hgr = ifmRanges(nav.filter(p => hasStar ? p[12] : p[10] != null && p[10] > 100).map(p => p[1]));
+    const seg = (k, opts) => `<div class="seg ifmseg">${opts.map(o => `<button data-ifk="${k}" data-ifv="${o}" class="${st[k] === o ? 'on' : ''}">${o}</button>`).join('')}</div>`;
+    const ft = d.ft ? d.ft.replace('.', ':') : '—';
+    $('ifmBox').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="label">IFM brief</div><button class="btn small ghost" id="ifmClose">Close</button></div>
+      <div class="ifmr"><span class="tlk">1 · Defects</span>${seg('def', ['Yes', 'No'])}</div>
+      <div class="ifmr"><span class="tlk">2 · Refuelling</span>${seg('ref', ['In progress', 'Completed'])}</div>
+      <div class="ifmr"><span class="tlk">3 · Taxi</span>${seg('taxi', ['Short', 'Normal', 'Long'])}</div>
+      <div class="ifmr"><span class="tlk">4 · Flight time</span><b>${ft}</b></div>
+      <div class="ifmr"><span class="tlk">5 · Weather</span><div>${wx.length ? wx.map(x => `<div>${x}</div>`).join('') : '<span class="dimtxt">no VWS 4+ on the route</span>'}</div></div>
+      <div class="ifmr"><span class="tlk">6 · High ground</span><div>${hgr.length ? hgr.map(x => `<div>${x}</div>`).join('') : '<span class="dimtxt">none</span>'}</div></div>
+      <div class="ifmr"><span class="tlk">7 · Password</span><input class="num ifmpw" id="ifmPw" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${ofpEsc(st.pw || '')}"></div>`;
+    $('ifmModal').classList.add('show');
+    $('ifmClose').onclick = () => $('ifmModal').classList.remove('show');
+    $('ifmBox').querySelectorAll('[data-ifk]').forEach(b => b.onclick = () => { const k = b.dataset.ifk; st[k] = st[k] === b.dataset.ifv ? '' : b.dataset.ifv; store.set('ofp', ofp);
+      $('ifmBox').querySelectorAll(`[data-ifk="${k}"]`).forEach(x => x.classList.toggle('on', st[k] === x.dataset.ifv)); });
+    $('ifmPw').oninput = () => { st.pw = $('ifmPw').value; store.set('ofp', ofp); };
+  }
+  $('ifmModal').addEventListener('click', ev => { if (ev.target.id === 'ifmModal') $('ifmModal').classList.remove('show'); });
+  $('ofpOut').addEventListener('click', ev => { if (ev.target.closest('[data-ifmbrief]')){ ifmOpen(); return; } });
   $('ofpOut').addEventListener('click', ev => { if (ev.target.id === 'fmcBtn'){ ev.preventDefault();
     ofpKeep(ev.target, '#fmcBtn', () => { ofp.fmc = !ofp.fmc; store.set('ofp', ofp); ofpRender(); }); } });
   // re-render without the page jumping: keep the tapped thing where it was on screen
