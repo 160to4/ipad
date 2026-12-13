@@ -360,7 +360,8 @@
   .ofpf .appk small{font-weight:400;text-transform:none;letter-spacing:0}
   .vref b{font-size:1.25em;font-weight:600}
   .vref .dimtxt{color:var(--dim);font-weight:400}
-  .vref .vbuf{margin-left:10px;color:var(--dim);font-weight:400;font-size:.85em}
+  .vref{flex-wrap:wrap}
+  .vref .vbuf{flex-basis:100%;margin:2px 0 0;color:var(--dim);font-weight:400;font-size:.85em;white-space:normal;line-height:1.4}
   .crewhd{display:flex;align-items:center;gap:8px;grid-column:1/-1}
   .crewclr{font:inherit;font-size:9px;letter-spacing:.05em;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px;cursor:pointer}
   .ofpf.zfwf{row-gap:6px;align-items:center}
@@ -501,6 +502,11 @@
   .desout .tlk{display:block;font-size:10px}
   .desout b{font-size:16px;font-variant-numeric:tabular-nums}
   .desout b.mag{color:var(--mag)}
+  .lmath{display:grid;grid-template-columns:auto 14px auto;justify-content:start;column-gap:6px;row-gap:1px;margin-top:6px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .lmath .lv{text-align:right;min-width:42px}
+  .lmath .ls{text-align:center}
+  .lmath .lrule{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
+  .lmath .lt{color:var(--text);font-weight:600}
   .xsof.resneg{color:var(--red,#ff6b6b)}
   .xsof{margin-left:8px;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tlfc .tlh b{font-size:17px}
@@ -559,7 +565,9 @@
   .ldgset .tlto > .tlk{font-size:9px;writing-mode:vertical-rl;transform:rotate(180deg);margin:0 -2px}
   .ldgset .tlto > .unit{margin:0 -2px}
   #ofpOut .ldgset .tlto .num.t24{flex:1 1 auto;width:auto;min-width:0;height:54px;font-size:22px;padding:0 4px}
-  .ldgset .tlarr{text-align:right}
+  .ldgset{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;column-gap:6px}
+  .ldgset .tlto{display:contents}
+  .ldgset .tlarr{grid-column:3;text-align:center;margin-top:3px;white-space:nowrap}
   @media (max-width: 345px){ #ofpOut .ldgset .tlto .btn{width:34px;font-size:18px} #ofpOut .ldgset .tlto .num.t24{font-size:18px} .ldgtop .tlclk b{font-size:16px} .ldgtop .tlclk{padding:4px 6px} }
   #ldgPA > .card{margin-top:0}
   .paph{cursor:pointer;flex:1}
@@ -590,6 +598,7 @@
   .ofpf.stdf .v b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
   .ofpf.stdf .v b.early{color:var(--green)} .ofpf.stdf .v b.late{color:var(--red)}
   .landrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+  .landf > .v{min-width:0}
   .landrow > span{display:inline-flex;align-items:center;white-space:nowrap}
   .kidrow{display:flex;align-items:center;gap:2px;margin-top:6px}
   .paxsel{height:30px;min-width:46px;border-radius:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);font:inherit;font-size:12px;text-align:center;padding:0 4px}
@@ -1177,7 +1186,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.74';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.75';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2319,7 +2328,7 @@
     const ldgAuto = ldg != null ? Math.round((ldg + xs + savedKg / 1000 - xsCarry / 1000) * 10) / 10 : null;
     const ldgOff = (ofp.ldgD && ofp.ldgD[e.id]) || 0;
     const ldgNow = ldgAuto != null ? Math.round((ldgAuto + ldgOff) * 10) / 10 : null;
-    const ldgCtl = `<span class="adj" style="margin-left:0"><button data-ldg="-1" aria-label="Landing fuel minus 0.1">−</button><input id="ofpLdg" inputmode="decimal" value="${ldgNow != null ? ldgNow.toFixed(1) : ''}" class="${ldgOff ? 'on' : ''}" aria-label="Landing fuel in tonnes"><button data-ldg="1" aria-label="Landing fuel plus 0.1">+</button></span>${ldgNow != null && d.reserves != null ? (() => { const b = Math.round((ldgNow - d.reserves) * 10) / 10; return `<span class="xsof${b < 0 ? ' resneg' : ''}">${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(1)}T to RES</span>`; })() : ''}`;
+    const ldgCtl = `<span class="adj" style="margin-left:0"><button data-ldg="-1" aria-label="Landing fuel minus 0.1">−</button><input id="ofpLdg" inputmode="decimal" value="${ldgNow != null ? ldgNow.toFixed(1) : ''}" class="${ldgOff ? 'on' : ''}" aria-label="Landing fuel in tonnes"><button data-ldg="1" aria-label="Landing fuel plus 0.1">+</button></span>${ldgNow != null && d.reserves != null ? (() => { const b = Math.round((ldgNow - d.reserves) * 10) / 10; return `<span class="xsof${b < 0 ? ' resneg' : ''}">${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(1)}T</span>`; })() : ''}`;
     if (ofp.azAbs && ofp.azAbs[e.id] != null && zfwNow != null){   // AZFW read off the loadsheet
       const off = Math.round((ofp.azAbs[e.id] - zfwNow) * 10) / 10; ofp.azD = ofp.azD || {}; if (off) ofp.azD[e.id] = off; else delete ofp.azD[e.id];
       delete ofp.azAbs[e.id]; store.set('ofp', ofp); }
@@ -2354,10 +2363,22 @@
       else {
         const v5 = band[0] + 5, buf = Math.round((ldw - band[1]) * 10) / 10;
         const col = v5 >= 150 ? 'var(--red)' : v5 <= 139 ? 'var(--amber)' : 'var(--green)';
-        vrefV = `<span class="vref"><span class="kl">Vref+5</span><b style="color:${col}">${v5}</b><small class="dimtxt">kt</small><span class="vbuf">${buf.toFixed(1)}T to ${v5 - 1}kt</span></span>`;
+        const bi = VREF30.indexOf(band), upW = bi > 0 ? VREF30[bi - 1][1] : null, up = upW != null ? Math.round((upW - ldw) * 10) / 10 : null;
+        vrefV = `<span class="vref"><span class="kl">Vref+5</span><b style="color:${col}">${v5}</b><small class="dimtxt">kt</small><span class="vbuf">−${buf.toFixed(1)}T to ${v5 - 1}kt${up != null ? `<br>+${up.toFixed(1)}T to ${v5 + 1}kt` : `<br>+${Math.max(0, Math.round((VT.max - ldw) * 10) / 10).toFixed(1)}T to table max`}</span></span>`;
       }
     }
-    const landV = `<span class="landrow"><span><span class="kl">AZFW</span>${azNow != null ? azCtl : '—'}</span><span><span class="kl">Fuel</span>${ldgCtl}</span><span><span class="kl">LDW</span>${ldw != null ? tn(ldw) : '—'}</span></span>${ldgWhy}`;
+    // LDW worked out like a sum on paper: one item per line, figures lined up on the right
+    const lmath = (() => {
+      if (ldw == null) return '';
+      const f = v => Math.abs(v).toFixed(1), rows = [['EZFW', '', zfwNow]];
+      if (azOff) rows.push(['AZFW adjustment', sgn(azOff), azOff]);
+      rows.push(['OFP landing fuel', '+', ldg]);
+      if (xs) rows.push(['Excess fuel', sgn(xs), xs]);
+      const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) rows.push(['Less burn (lighter ZFW)', sgn(lb), lb]);
+      if (ldgOff) rows.push(['Fuel adjustment', sgn(ldgOff), ldgOff]);
+      return `<div class="lmath">${rows.map(([k, sg, v]) => `<span class="lk">${k}</span><span class="ls">${sg}</span><span class="lv">${f(v)}</span>`).join('')}<span class="lrule"></span><span class="lk lt">LDW</span><span class="ls"></span><span class="lv lt">${ldw.toFixed(1)}</span></div>`;
+    })();
+    const landV = `<span class="landrow"><span><span class="kl">AZFW</span>${azNow != null ? azCtl : '—'}</span><span><span class="kl">Fuel</span>${ldgCtl}</span><span><span class="kl">LDW</span>${ldw != null ? tn(ldw) : '—'}</span></span>${lmath}`;
     if (dz || xs){
       const fitKg = d.fitKg != null ? d.fitKg : (d.fit != null ? d.fit * 1000 : null);
       if (fitKg != null){
@@ -2397,7 +2418,7 @@
           optV = `${hlB(tn(Math.round((pt + tx) * 10) / 10))}<span class="calc">PTOW ${pt.toFixed(1)} + ${tx.toFixed(1)} taxi</span>`; }
       }
     }
-    const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
+    const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}</div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
     if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml(e) + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
     else if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
