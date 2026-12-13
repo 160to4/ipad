@@ -501,6 +501,7 @@
   .desout .tlk{display:block;font-size:10px}
   .desout b{font-size:16px;font-variant-numeric:tabular-nums}
   .desout b.mag{color:var(--mag)}
+  .xsof.resneg{color:var(--red,#ff6b6b)}
   .xsof{margin-left:8px;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tlfc .tlh b{font-size:17px}
   .tlfc.cur .tlh b{color:var(--mag)}
@@ -561,6 +562,9 @@
   .ldgset .tlarr{text-align:right}
   @media (max-width: 345px){ #ofpOut .ldgset .tlto .btn{width:34px;font-size:18px} #ofpOut .ldgset .tlto .num.t24{font-size:18px} .ldgtop .tlclk b{font-size:16px} .ldgtop .tlclk{padding:4px 6px} }
   #ldgPA > .card{margin-top:0}
+  .paph{cursor:pointer;flex:1}
+  #paCard.pamin > :not(:first-child){display:none}
+  #paCard.pamin #paClear{display:none}
   /* Arrival PA on LDG: compact text */
   #ldgPA .label{font-size:10px}
   #ldgPA #paClear,body.compact #ldgPA .card > .row:first-child .btn{font-size:11px;min-height:28px;height:28px;padding:0 10px}
@@ -813,7 +817,7 @@
 <main>
   <!-- ============ TIMER: countdown to time · count up · countdown ============ -->
   <section class="view" id="view-stopwatch">
-    <div class="card">
+    <div class="card" hidden>   <!-- countdown to a clock time: removed from the tab (code kept) -->
       <div class="label">Countdown to time · UTC (Z)</div>
       <div class="clock mid paused" id="ctClock">0:00:00</div>
       <div class="sub" id="ctSub">Pick a target time</div>
@@ -824,7 +828,7 @@
       </div>
     </div>
     <div class="card">
-      <div class="label">Timer · counts up</div>
+      <div class="label">Countup</div>
       <div class="clock paused" id="swClock">0:00:00<small>.0</small></div>
       <div class="sub" id="swSub">Starts from 0:00:00</div>
       <div class="btns">
@@ -1022,9 +1026,9 @@
   <section class="view" id="view-ofp">
     <div class="card" id="ofpOut"></div>
     <div id="ldgPA" hidden>
-    <div class="card">
+    <div class="card pamin" id="paCard">
       <div class="row" style="justify-content:space-between">
-        <div class="label">Arrival PA</div>
+        <div class="label paph" id="paHead" role="button" aria-expanded="false">Arrival PA <span class="rtach" id="paChev">▸</span></div>
         <button class="btn small ghost" id="paClear">Clear inputs</button>
       </div>
 
@@ -1173,7 +1177,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.73';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.74';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -1688,7 +1692,7 @@
     ['DAC','Dhaka','Asia/Dhaka'],['DEL','Delhi','Asia/Kolkata'],['DPS','Bali','Asia/Makassar'],['DRW','Darwin','Australia/Darwin'],
     ['DXB','Dubai','Asia/Dubai'],['EWR','Newark','America/New_York'],['FCO','Rome','Europe/Rome'],
     ['FRA','Frankfurt','Europe/Berlin'],['FUK','Fukuoka','Asia/Tokyo'],['HAN','Hanoi','Asia/Ho_Chi_Minh'],
-    ['HKG','Hong Kong','Asia/Hong_Kong'],['HKT','Phuket','Asia/Bangkok'],['HND','Tokyo Haneda','Asia/Tokyo'],
+    ['HKG','Hong Kong','Asia/Hong_Kong'],['HNL','Honolulu','Pacific/Honolulu'],['HKT','Phuket','Asia/Bangkok'],['HND','Tokyo Haneda','Asia/Tokyo'],
     ['HYD','Hyderabad','Asia/Kolkata'],['IAH','Houston','America/Chicago'],['ICN','Seoul','Asia/Seoul'],
     ['IST','Istanbul','Europe/Istanbul'],['JFK','New York','America/New_York'],['JNB','Johannesburg','Africa/Johannesburg'],
     ['KIX','Osaka','Asia/Tokyo'],['KTM','Kathmandu','Asia/Kathmandu'],['KUL','Kuala Lumpur','Asia/Kuala_Lumpur'],
@@ -1784,6 +1788,7 @@
   [['paCap1','cap1'],['paCap2','cap2']].forEach(([id,k]) => $(id).addEventListener('input', () => { pa[k] = $(id).value; paSave(); }));
   $('paNeg').onclick = () => { const v = $('paTc').value; $('paTc').value = v.startsWith('-') ? v.slice(1) : '-' + v; pa.tc = $('paTc').value; paSave(); paRender(); };
   let paClrArm = false;
+  $('paHead').onclick = () => { const c = $('paCard'), min = !c.classList.toggle('pamin') ? false : true; $('paChev').textContent = min ? '▸' : '▾'; $('paHead').setAttribute('aria-expanded', String(!min)); };
   $('paClear').onclick = () => {
     if (!paClrArm){ paClrArm = true; $('paClear').textContent = 'Tap again to clear'; setTimeout(()=>{ paClrArm=false; $('paClear').textContent='Clear inputs'; }, 2000); return; }
     paClrArm = false; $('paClear').textContent = 'Clear inputs';
@@ -2314,7 +2319,7 @@
     const ldgAuto = ldg != null ? Math.round((ldg + xs + savedKg / 1000 - xsCarry / 1000) * 10) / 10 : null;
     const ldgOff = (ofp.ldgD && ofp.ldgD[e.id]) || 0;
     const ldgNow = ldgAuto != null ? Math.round((ldgAuto + ldgOff) * 10) / 10 : null;
-    const ldgCtl = `<span class="adj" style="margin-left:0"><button data-ldg="-1" aria-label="Landing fuel minus 0.1">−</button><input id="ofpLdg" inputmode="decimal" value="${ldgNow != null ? ldgNow.toFixed(1) : ''}" class="${ldgOff ? 'on' : ''}" aria-label="Landing fuel in tonnes"><button data-ldg="1" aria-label="Landing fuel plus 0.1">+</button></span>`;
+    const ldgCtl = `<span class="adj" style="margin-left:0"><button data-ldg="-1" aria-label="Landing fuel minus 0.1">−</button><input id="ofpLdg" inputmode="decimal" value="${ldgNow != null ? ldgNow.toFixed(1) : ''}" class="${ldgOff ? 'on' : ''}" aria-label="Landing fuel in tonnes"><button data-ldg="1" aria-label="Landing fuel plus 0.1">+</button></span>${ldgNow != null && d.reserves != null ? (() => { const b = Math.round((ldgNow - d.reserves) * 10) / 10; return `<span class="xsof${b < 0 ? ' resneg' : ''}">${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(1)}T to RES</span>`; })() : ''}`;
     if (ofp.azAbs && ofp.azAbs[e.id] != null && zfwNow != null){   // AZFW read off the loadsheet
       const off = Math.round((ofp.azAbs[e.id] - zfwNow) * 10) / 10; ofp.azD = ofp.azD || {}; if (off) ofp.azD[e.id] = off; else delete ofp.azD[e.id];
       delete ofp.azAbs[e.id]; store.set('ofp', ofp); }
@@ -2375,6 +2380,7 @@
         ptowV = `${tn(d.ptow)}<span class="arrow">→</span><span class="new">${np.toFixed(1)}<small>T</small></span><span class="calc">${parts.join(' ')}</span>`;
       }
     }
+    let optV = null;
     // MTOW 351.5T: if the PTOW shown is at or above it, say how much taxi fuel has to be burnt to get down to it
     {
       const MTOW = d.rtowKg != null ? d.rtowKg / 1000 : 351.5, ptowKg = d.ptowKg != null ? d.ptowKg : (d.ptow != null ? d.ptow * 1000 : null);
@@ -2386,11 +2392,14 @@
         const over = Math.round(Math.max(0, rampKg - MTOW * 1000) / 100) / 10;
         if (d.rtowKg != null) ptowV += `<span class="calc">RTOW ${(d.rtowKg / 1000).toFixed(1)} (${d.rtowType})</span>`;
         if (over >= 0.1) ptowV += `<span class="caution">⚠ Overweight take-off if ${over.toFixed(1)} taxi fuel not used</span>`;
+        // OPT weight: the final PTOW (with any changes) plus taxi fuel
+        if (d.taxiKg != null){ const pt = changed ? shown : d.ptow, tx = up1(d.taxiKg);
+          optV = `${hlB(tn(Math.round((pt + tx) * 10) / 10))}<span class="calc">PTOW ${pt.toFixed(1)} + ${tx.toFixed(1)} taxi</span>`; }
       }
     }
     const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}<span class="calc">Source: EZFW ${zfwNow != null ? zfwNow.toFixed(1) : '—'} · OFP LDG fuel ${ldg != null ? ldg.toFixed(1) : '—'}</span></div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
-    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml() + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
+    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml(e) + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
     else if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
       <div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>
@@ -2403,6 +2412,7 @@
         ${ofpField('FL · CI', d.fl || d.ci != null ? `${d.fl ? hlB('FL' + ofpEsc(d.fl)) : '—'}<span class="sep">·</span><span class="kl">Cost index</span> ${d.ci != null ? hlB(ofpEsc(d.ci)) : '—'}${brief ? '<span class="bn">(4)</span>' : ''}` : null, false, '', brief ? 3 : 0)}
         ${d.pzfw == null ? ofpField('PZFW', null) : `<div class="ofpf zfwf"><div class="k">${brief ? '<span class="bn">(1)</span>' : ''}PZFW</div><div class="v zfwv">${tn(d.pzfw)}${dzTxt}</div><div class="k">EZFW</div><div class="v zfwv">${adjCtl}</div></div>`}
         ${ofpField('PTOW', ptowV)}
+        ${optV ? ofpField('OPT weight', optV) : ''}
         ${ofpField('Burn-off', burnV)}
         ${ofpField('Reserves', d.reserves != null || d.altn ? `${d.reserves != null ? hlB(tn(d.reserves)) : '—'}<span class="sep">·</span>${ofpEsc(d.altn || '—')}${ldg != null && d.reserves != null ? `<span class="br">(${ldg - d.reserves >= 0 ? '+' : '−'}${Math.abs(Math.round((ldg - d.reserves) * 10) / 10).toFixed(1)}T)</span>` : ''}` : null, false, '', brief ? 2 : 0)}
         ${ofpField('Excess fuel', xsCtl)}
@@ -2631,7 +2641,7 @@
     LTAA:'Ankara',LTBB:'Istanbul',LBSR:'Sofia',LRBB:'Bucureşti',LHCC:'Budapest',LZBB:'Bratislava',LKAA:'Praha',LOVV:'Wien',LJLA:'Ljubljana',LDZO:'Zagreb',LYBA:'Beograd',LGGG:'Athinai',LIRR:'Roma',LIMM:'Milano',LIPP:'Padova',
     EDUU:'Rhein',EDVV:'Maastricht',EDWW:'Bremen',EDMM:'München',EDGG:'Langen',EHAA:'Amsterdam',EBBU:'Brussels',EBUR:'Brussels',LFFF:'Paris',LFRR:'Brest',LFEE:'Reims',LFMM:'Marseille',LSAS:'Switzerland',EGTT:'London',EGPX:'Scottish',EISN:'Shannon',EKDK:'København',ESAA:'Sweden',ENOR:'Norway',EFIN:'Finland',EPWW:'Warszawa',
     ZJSA:'Sanya',ZGZU:'Guangzhou',ZSHA:'Shanghai',ZBPE:'Beijing',ZPKM:'Kunming',ZLHW:'Lanzhou',ZWUQ:'Urumqi',ZYSH:'Shenyang',ZHWH:'Wuhan',VHHK:'Hong Kong',RCAA:'Taipei',RPHI:'Manila',RJJJ:'Fukuoka',RKRR:'Incheon',
-    YBBB:'Brisbane',YMMM:'Melbourne',NZZO:'Auckland Oceanic',NZZC:'New Zealand',KZAK:'Oakland',PAZA:'Anchorage',CZVR:'Vancouver',KZSE:'Seattle',KZNY:'New York',CZQX:'Gander',EGGX:'Shanago',BIRD:'Reykjavik'};
+    YBBB:'Brisbane',YMMM:'Melbourne',NZZO:'Auckland Oceanic',NFFF:'Nadi',NZZC:'New Zealand',KZAK:'Oakland',PAZA:'Anchorage',CZVR:'Vancouver',KZSE:'Seattle',KZNY:'New York',CZQX:'Gander',EGGX:'Shanago',BIRD:'Reykjavik'};
   const tlFir = (n, firN) => { const c = n.replace(/^-/, ''), f = (firN && firN[c]) || FIRS[c]; return f ? `${n} (${f})` : n; };   // -UBBA (Baku)
   const tlAdjC = a => a > 0 ? 'tladjt' : a < 0 ? 'tladjg' : '';   // later = yellow, earlier = green
   const tlRep = e => new Set(((ofp.tlRepP || {})[e.id]) || []);
@@ -3159,7 +3169,7 @@
     const nav = e.data.nav || []; let p = null; nav.forEach(q => { if (/^\d{2,3}$/.test(String(q[2])) && q[4] != null) p = q; });
     return p ? {dev: p[4], at: p[0]} : null;   // ISA deviation there; the default temperature follows the current altitude
   }
-  const desSt = () => { const P = ofp.desP = ofp.desP || {}; [['spd', 305], ['elev', {}], ['oat', {}], ['alt', null], ['altOff', null]].forEach(([k, v]) => { if (P[k] === undefined) P[k] = v; }); return P; };   // fills defaults in place (keeps one object)
+  const desSt = () => { const P = ofp.desP = ofp.desP || {}; [['spd', 305], ['elev', {}], ['oat', {}], ['alt', null], ['altOff', null], ['tod', {}]].forEach(([k, v]) => { if (P[k] === undefined) P[k] = v; }); return P; };   // fills defaults in place (keeps one object)
   function desHtml(e){
     const P = desSt(), df = desOatDef(e), oat = P.oat[e.id] != null ? P.oat[e.id] : '', arr = (e.data.hdr && e.data.hdr.arrI) || '', el = P.elev[arr] || 0;
     const step = (k, d, lab) => `<button class="btn small" data-desk="${k}" data-d="${d}" aria-label="${lab}">${d < 0 ? '−' : '+'}</button>`;
@@ -3210,16 +3220,29 @@
     // beyond 40 nm: anchored on 30 min = FL360 → 1,300 ft per minute; distance on 3° (318 ft/nm)
     const h = 10000 + (min - 10) * 1300; return [40 + (h - 10000) / 318.4, h];
   }
-  function desTimeHtml(){
-    const P = desSt();
+  // descent starts at this FL (default: the last cruise FL in the OFP nav log)
+  function desTodDef(e){ let fl = null; (e.data.nav || []).forEach(q => { if (/^\d{2,3}$/.test(String(q[2]))) fl = +q[2]; }); return fl; }
+  const desTodFl = e => { const P = desSt(); return P.tod[e.id] != null ? P.tod[e.id] : desTodDef(e); };
+  function desTimeHtml(e){
+    const P = desSt(), fl = desTodFl(e), set = P.tod[e.id] != null;
     return `<div class="card desc dest"><div class="label">Time profile</div>
-      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk">Distance</span><b id="dtDist">—</b></div></div></div>`;
+      <div class="desr"><span class="tlk">Descent from</span><span class="desc2"><button class="btn small" data-desk="tod" data-d="-10" aria-label="Descent FL minus 10">−</button><span class="desmid"><span class="unit">FL</span><input class="num" id="dtFl" inputmode="numeric" value="${fl != null ? fl : ''}"${set ? ' style="color:var(--amber)"' : ''}></span><button class="btn small" data-desk="tod" data-d="10" aria-label="Descent FL plus 10">+</button></span></div>
+      ${set && desTodDef(e) != null ? `<div class="desnote"><button class="btn small ghost" data-desreset="tod">OFP FL${desTodDef(e)}</button></div>` : ''}
+      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk" id="dtDistK">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
   function desTimeTick(e){
     if (!$('dtAlt')) return;
-    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, spd = +P.spd || 0;
+    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, spd = +P.spd || 0, fl = desTodFl(e);
     const ms = ldgMs(e), left = ms != null ? (ms - Date.now()) / 60e3 : null;
+    $('dtDistK').textContent = 'Distance';
     if (left == null || left < 0 || left > 40){ $('dtAlt').textContent = '—'; $('dtDist').textContent = '—'; $('dtLeft').textContent = left > 40 ? '(starts at 40 min to LDG)' : ''; return; }   // only from 40 min out
+    // top of descent: when the profile reaches the descent FL (1,300 ft/min above 10,000 ft)
+    const tTod = fl != null && fl * 100 - el > 10000 ? 10 + (fl * 100 - el - 10000) / 1300 : null;
+    if (tTod != null && left > tTod){
+      const w = (left - tTod) * 60, [dT] = desProf(tTod, spd);
+      $('dtAlt').textContent = 'FL' + String(fl).padStart(3, '0'); $('dtLeft').textContent = `(descend in ${Math.floor(w / 60)}:${pad2(Math.floor(w % 60))})`;
+      $('dtDistK').textContent = 'TOD'; $('dtDist').textContent = dT.toFixed(0) + ' nm'; return;
+    }
     const [d, h] = desProf(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
     $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + h) / 100) * 100).toLocaleString('en-US') + ' ft';
   }
@@ -3227,12 +3250,12 @@
     desGpsStart();
     const ph = $('ofpOut').querySelector('.desph'); if (ph) ph.onclick = () => ofpKeep(ph, '.desph', () => { desOpen = desFold(); ofpRender(); });
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
-    const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else P[k] = v; save(); };
-    $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', elev: 'desElev', spd: 'desSpd'}[k];
+    const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else if (k === 'tod'){ v = Math.max(100, Math.min(450, Math.round(v))); if (v === desTodDef(e)) delete P.tod[e.id]; else P.tod[e.id] = v; } else P[k] = v; save(); };
+    $('ofpOut').querySelectorAll('[data-desk]').forEach(b => b.onclick = () => { const k = b.dataset.desk, id = {oat: 'desOat', elev: 'desElev', spd: 'desSpd', tod: 'dtFl'}[k];
       const v = (parseFloat($(id).value) || 0) + (+b.dataset.d); put(k, v); ofpRender(); });
-    [['desOat','oat'],['desElev','elev'],['desSpd','spd'],['dtSpd','spd']].forEach(([id, k]) => { const i = $(id); if (!i) return;
+    [['desOat','oat'],['desElev','elev'],['desSpd','spd'],['dtSpd','spd'],['dtFl','tod']].forEach(([id, k]) => { const i = $(id); if (!i) return;
       i.oninput = () => { if (k === 'spd'){ const o = $(id === 'dtSpd' ? 'desSpd' : 'dtSpd'); if (o) o.value = i.value; const v = parseFloat(i.value); if (!isNaN(v)) P.spd = v; desTimeTick(e); } desCalc(); }; i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)){ put(k, v); ofpRender(); } }; });
-    $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt'){ P.alt = null; P.altOff = null; } else delete P.oat[e.id]; save(); ofpRender(); });
+    $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt'){ P.alt = null; P.altOff = null; } else if (r.dataset.desreset === 'tod') delete P.tod[e.id]; else delete P.oat[e.id]; save(); ofpRender(); });
     // typing an altitude: with GPS → calibrates it (keeps following GPS, offset by the difference); without GPS → a fixed manual altitude
     const ai = $('desAltIn');
     ai.onchange = () => { const v = parseFloat(ai.value); if (isNaN(v)) return; const gpsFt = desGps && desGps.alt != null ? desGps.alt * 3.28084 : null;
@@ -3266,7 +3289,7 @@
     const sec = Math.floor((ms - Date.now()) / 1000), a = Math.abs(sec);
     cd.textContent = (sec < 0 ? '+' : '') + pad2(Math.floor(a / 3600)) + ':' + pad2(Math.floor(a / 60) % 60) + ':' + pad2(a % 60);
     $('ldgK').textContent = sec < 0 ? 'Since LDG' : 'To LDG';
-    if (Math.floor(Date.now() / 1000) % 5 === 0 || !$('dtAlt') || $('dtAlt').textContent === '—') desTimeTick(e);
+    desTimeTick(e);
     // STA and the landing time's difference from it (minutes)
     const d = e.data;
     if (d.sta && /^\d{4}$/.test(d.sta)){
@@ -3305,6 +3328,7 @@
   const hm = d => pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + 'Z';
   const hmPlain = d => pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
   if (ct.utc !== true){ ct.target = null; ct.time = ''; }   // older versions stored local time: start fresh
+  ct.target = null;   // countdown-to-time card is no longer shown: never leave one running (no hidden alarm)
   ct.utc = true;
   if (!ct.time){ const d = new Date(Date.now() + 30*60000); ct.time = hmPlain(d); }
   $('ctTime').value = ct.time;
