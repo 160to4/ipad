@@ -507,6 +507,8 @@
   .lmath .ls{text-align:center}
   .lmath .lrule{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
   .lmath .lt{color:var(--text);font-weight:600}
+  .lmath .lnote{grid-column:1/-1;text-align:right;font-size:10px;margin-top:-1px}
+  .ofpf .v > .lmath{flex-basis:100%}
   .xsof.resneg{color:var(--red,#ff6b6b)}
   .xsof{margin-left:8px;font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tlfc .tlh b{font-size:17px}
@@ -1186,7 +1188,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.75';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.76';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2319,6 +2321,9 @@
     // Heavier: the extra burn is loaded. Lighter: the fuel stays in the tanks, burns less, and lands as extra fuel.
     const loadKg = burnKg > 0 ? burnKg : 0, savedKg = burnKg < 0 ? -burnKg : 0;
     const sgn = v => v >= 0 ? '+' : '−';
+    // a sum laid out like on paper: one item per line, signs and figures lined up; rows = [label, sign, figure text]
+    const lsum = (rows, totK, totV, note) => `<div class="lmath">${rows.map(([k, sg, v]) => `<span class="lk">${k}</span><span class="ls">${sg}</span><span class="lv">${v}</span>`).join('')}<span class="lrule"></span><span class="lk lt">${totK}</span><span class="ls"></span><span class="lv lt">${totV}</span>${note ? `<span class="lnote">${note}</span>` : ''}</div>`;
+    const t3 = kg => (Math.abs(kg) / 1000).toFixed(3);
     // Landing: ZFW (with the PZFW edit) and landing fuel that follows the edits:
     //  PZFW change → its extra burn is loaded and burnt, so landing fuel is unchanged;
     //  excess fuel → lands with it, less the cost of carrying it (burn add per 1000KG).
@@ -2345,10 +2350,13 @@
       const ldgChg = ldg != null && ldgNow != null && ldgNow !== ldg;
       burnV = (burnChg ? `${tn(d.burn)}<span class="arrow">→</span><span class="new">${bNew.toFixed(1)}<small>T</small></span>` : tn(d.burn))
         + (ldg != null ? `<span class="br${ldgChg || burnChg ? ' brline' : ''}">(LDG ${ldgChg ? `${ldg.toFixed(1)}<span class="arrow">→</span><span class="new">${ldgNow.toFixed(1)}</span>` : ldg.toFixed(1)}T)</span>` : '');
-      const why = [];
-      if (burnChg) why.push(`burn ${sgn(burnKg)}${Math.round(Math.abs(burnKg))}KG (ZFW ${dz > 0 ? '+' : '−'}${Math.abs(dz).toFixed(1)}T)`);
-      if (ldgChg) why.push(`LDG ${[xs ? `${sgn(xs)}${Math.abs(xs).toFixed(1)} excess` : '', savedKg ? `+${Math.round(savedKg)}KG less burn` : '', ldgOff ? `${sgn(ldgOff)}${Math.abs(ldgOff).toFixed(1)} manual` : ''].filter(Boolean).join(' ')}`);
-      if (why.length) burnV += why.map(w => `<span class="calc">${w}</span>`).join('');
+      if (burnChg) burnV += lsum([['OFP burn-off', '', (d.burn).toFixed(3)], [dz > 0 ? 'Extra burn (heavier)' : 'Less burn (lighter)', sgn(burnKg), t3(burnKg)]],
+        'Burn-off', bNew.toFixed(1), `${(d.burn + burnKg / 1000).toFixed(3)} rounded up`);
+      if (ldgChg){ const r = [['OFP landing fuel', '', ldg.toFixed(1)]];
+        if (xs) r.push(['Excess fuel', sgn(xs), Math.abs(xs).toFixed(1)]);
+        const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) r.push(['Less burn (lighter ZFW)', sgn(lb), Math.abs(lb).toFixed(1)]);
+        if (ldgOff) r.push(['Fuel adjustment', sgn(ldgOff), Math.abs(ldgOff).toFixed(1)]);
+        burnV += lsum(r, 'Landing fuel', ldgNow.toFixed(1)); }
     }
     // Vref30 table (weight bands in T) → Vref+5 and how much weight can come off before it drops 1kt
     // Vref30 by landing weight band (lower bound, T). 777F table used when the OFP is a B777-200F, otherwise the 300ER one.
@@ -2370,13 +2378,13 @@
     // LDW worked out like a sum on paper: one item per line, figures lined up on the right
     const lmath = (() => {
       if (ldw == null) return '';
-      const f = v => Math.abs(v).toFixed(1), rows = [['EZFW', '', zfwNow]];
-      if (azOff) rows.push(['AZFW adjustment', sgn(azOff), azOff]);
-      rows.push(['OFP landing fuel', '+', ldg]);
-      if (xs) rows.push(['Excess fuel', sgn(xs), xs]);
-      const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) rows.push(['Less burn (lighter ZFW)', sgn(lb), lb]);
-      if (ldgOff) rows.push(['Fuel adjustment', sgn(ldgOff), ldgOff]);
-      return `<div class="lmath">${rows.map(([k, sg, v]) => `<span class="lk">${k}</span><span class="ls">${sg}</span><span class="lv">${f(v)}</span>`).join('')}<span class="lrule"></span><span class="lk lt">LDW</span><span class="ls"></span><span class="lv lt">${ldw.toFixed(1)}</span></div>`;
+      const f = v => Math.abs(v).toFixed(1), rows = [['EZFW', '', f(zfwNow)]];
+      if (azOff) rows.push(['AZFW adjustment', sgn(azOff), f(azOff)]);
+      rows.push(['OFP landing fuel', '+', f(ldg)]);
+      if (xs) rows.push(['Excess fuel', sgn(xs), f(xs)]);
+      const lb = Math.round((ldgAuto - ldg - xs) * 10) / 10; if (lb) rows.push(['Less burn (lighter ZFW)', sgn(lb), f(lb)]);
+      if (ldgOff) rows.push(['Fuel adjustment', sgn(ldgOff), f(ldgOff)]);
+      return lsum(rows, 'LDW', ldw.toFixed(1));
     })();
     const landV = `<span class="landrow"><span><span class="kl">AZFW</span>${azNow != null ? azCtl : '—'}</span><span><span class="kl">Fuel</span>${ldgCtl}</span><span><span class="kl">LDW</span>${ldw != null ? tn(ldw) : '—'}</span></span>${lmath}`;
     if (dz || xs){
@@ -2385,20 +2393,23 @@
         // OFP fuel rounded up, plus the extra burn rounded up on its own (e.g. 134.1 + 142KG → 134.1 + 0.2 = 134.3)
         const fit0 = up1(fitKg), add = loadKg ? up1(loadKg) : 0, nf = Math.round((fit0 + add + xs) * 10) / 10;
         fitNowT = nf;
-        const why = [];
-        if (dz > 0) why.push(noRate ? 'no burn add figure in this OFP' : `+${add.toFixed(1)}T burn (${Math.round(loadKg)}KG: +${dz.toFixed(1)}T × ${rate}KG per 1000KG)`);
-        else if (dz < 0) why.push('lighter ZFW: fuel unchanged');
-        if (xs) why.push(`${sgn(xs)}${Math.abs(xs).toFixed(1)}T excess`);
-        fitV = nf === fit0 && !xs ? `${tn(fit0)}<span class="calc">${why.join(' · ')}</span>` : `${tn(fit0)}<span class="arrow">→</span><span class="new">${nf.toFixed(1)}<small>T</small></span><span class="calc">${why.join(' · ')}</span>`;
+        const rows = [['OFP fuel', '', fit0.toFixed(1)]];
+        if (dz > 0 && !noRate) rows.push([`Extra burn (${Math.round(loadKg)}KG, rounded up)`, '+', add.toFixed(1)]);
+        if (xs) rows.push(['Excess fuel', sgn(xs), Math.abs(xs).toFixed(1)]);
+        const note = dz > 0 && noRate ? 'no burn add figure in this OFP' : dz < 0 ? 'lighter ZFW: fuel unchanged' : '';
+        fitV = (nf === fit0 ? tn(fit0) : `${tn(fit0)}<span class="arrow">→</span><span class="new">${nf.toFixed(1)}<small>T</small></span>`)
+          + (rows.length > 1 ? lsum(rows, 'Fuel in tanks', nf.toFixed(1), note) : note ? `<span class="calc">${note}</span>` : '');
       }
       const ptowKg = d.ptowKg != null ? d.ptowKg : (d.ptow != null ? d.ptow * 1000 : null);
       if (ptowKg != null){
         const taxi = d.taxiKg != null ? d.taxiKg : null;
         const np = up1(ptowKg + dz * 1000 + loadKg + xs * 1000);   // take-off weight, no taxi fuel
-        const parts = [(d.ptow != null ? d.ptow : ptowKg / 1000).toFixed(1)];
-        if (dz) parts.push(`${sgn(dz)} ${Math.abs(dz).toFixed(1)}`); if (loadKg) parts.push(`+ ${(loadKg/1000).toFixed(3)} fuel`);
-        if (xs) parts.push(`${sgn(xs)} ${Math.abs(xs).toFixed(1)} excess`);
-        ptowV = `${tn(d.ptow)}<span class="arrow">→</span><span class="new">${np.toFixed(1)}<small>T</small></span><span class="calc">${parts.join(' ')}</span>`;
+        const rows = [['OFP PTOW', '', t3(ptowKg)]];
+        if (dz) rows.push(['EZFW change', sgn(dz), t3(dz * 1000)]);
+        if (loadKg) rows.push(['Extra burn fuel', '+', t3(loadKg)]);
+        if (xs) rows.push(['Excess fuel', sgn(xs), t3(xs * 1000)]);
+        ptowV = `${tn(d.ptow)}<span class="arrow">→</span><span class="new">${np.toFixed(1)}<small>T</small></span>`
+          + lsum(rows, 'PTOW', np.toFixed(1), `${t3(ptowKg + dz * 1000 + loadKg + xs * 1000)} rounded up`);
       }
     }
     let optV = null;
@@ -2415,7 +2426,7 @@
         if (over >= 0.1) ptowV += `<span class="caution">⚠ Overweight take-off if ${over.toFixed(1)} taxi fuel not used</span>`;
         // OPT weight: the final PTOW (with any changes) plus taxi fuel
         if (d.taxiKg != null){ const pt = changed ? shown : d.ptow, tx = up1(d.taxiKg);
-          optV = `${hlB(tn(Math.round((pt + tx) * 10) / 10))}<span class="calc">PTOW ${pt.toFixed(1)} + ${tx.toFixed(1)} taxi</span>`; }
+          optV = hlB(tn(Math.round((pt + tx) * 10) / 10)) + lsum([['PTOW', '', pt.toFixed(1)], ['Taxi fuel', '+', tx.toFixed(1)]], 'OPT weight', (Math.round((pt + tx) * 10) / 10).toFixed(1)); }
       }
     }
     const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}</div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
