@@ -559,6 +559,7 @@
   #ofpBar .ofprecent{height:26px !important;font-size:13px !important}
   #ofpBar .nsyncrow{gap:6px}
   .ofpwarn{font-size:10px;line-height:1.2;color:var(--dim);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 5px;letter-spacing:.01em}
+  @media (max-width: 360px){ .ofpwarn{font-size:9px;letter-spacing:0} }
   #ofpBar .ofpmode{margin-top:2px}
   #ofpBar .ofpmode button,body.compact #ofpBar .ofpmode button{min-height:23px;font-size:11px;padding:1px 0}
   #ofpBar .brtag{font-size:8px}
@@ -823,7 +824,7 @@
 </header>
 <div id="ofpBar" hidden>
     <div class="card ofptop">
-      <div class="ofpwarn">Caution: use only as a supplement to the actual OFP</div>
+      <div class="ofpwarn">Caution: B777 only · use only as a supplement to the actual OFP</div>
       <div class="nsyncrow" style="margin-bottom:0">
         <label class="btn small go ofpopen">Open OFP…<input type="file" id="ofpFile" accept="application/pdf,.pdf" hidden></label>
         <select class="num sel dd ofprecent" id="ofpRecent" aria-label="Recent OFPs"></select>
@@ -1199,7 +1200,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.84';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.85';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
