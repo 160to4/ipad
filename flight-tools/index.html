@@ -1188,7 +1188,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.79';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.80';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2828,7 +2828,7 @@
         let staMs = Date.UTC(b0.getUTCFullYear(), b0.getUTCMonth(), b0.getUTCDate(), +od.sta.slice(0, 2), +od.sta.slice(2));
         if (staMs - arr > 12 * 3600e3) staMs -= 864e5; else if (arr - staMs > 12 * 3600e3) staMs += 864e5;
         const df = Math.round((arr - staMs) / 60e3);
-        $('tlArr').innerHTML = `<span>T/O+FT ${zHM(arr)}Z</span> <span class="${df > 0 ? 'late' : df < 0 ? 'early' : ''}">${df > 0 ? '+' : df < 0 ? '−' : '±'}${Math.abs(df)} vs STA</span>`;
+        $('tlArr').innerHTML = `<span>ETA: ${zHM(arr)}Z</span> <span class="${df > 0 ? 'late' : df < 0 ? 'early' : ''}">${df > 0 ? '+' : df < 0 ? '−' : '±'}${Math.abs(df)}</span>`;
       } else $('tlArr').innerHTML = '';
     }
     let ci = -1; nav.forEach((p, i) => { if (p[1] <= el) ci = i; });
