@@ -1188,7 +1188,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.77';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.78';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2425,7 +2425,7 @@
     }
     const landHtml = `<div class="ofpf landf"><div class="k">Landing</div><div class="v">${landV}</div>${vrefV ? `<div class="k appk">APP SPD <small>(beta)</small></div><div class="v">${vrefV}</div>` : ''}</div>`;
     const headHtml = `<div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>`;
-    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml(e) + desHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
+    if (mode === 'ldg' && ofp.des){ box.innerHTML = ldgTopHtml(e) + desTimeHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); desBind(e); }
     else if (mode === 'ldg'){ box.innerHTML = headHtml + ldgTopHtml(e) + `<div class="ofpgrid">${landHtml}</div>`; ldgBind(e); }
     else box.innerHTML = `
       <div class="ofphead"><span class="big">${ofpEsc(flt || 'OFP')}</span><span class="unit">${ofpEsc(route)}${d.date || h.date ? ' · ' + ofpEsc(d.date || h.date) : ''}${planNo ? ' · PLAN ' + ofpEsc(planNo) : ''}</span></div>
@@ -3253,7 +3253,6 @@
     const P = desSt(), fl = desTodFl(e), set = P.tod[e.id] != null;
     return `<div class="card desc dest"><div class="label">Time profile</div>
       <div class="desr"><span class="tlk">Descent from</span><span class="desc2"><button class="btn small" data-desk="tod" data-d="-10" aria-label="Descent FL minus 10">−</button><span class="desmid"><span class="unit">FL</span><input class="num" id="dtFl" inputmode="numeric" value="${fl != null ? fl : ''}"${set ? ' style="color:var(--amber)"' : ''}></span><button class="btn small" data-desk="tod" data-d="10" aria-label="Descent FL plus 10">+</button></span></div>
-      ${set && desTodDef(e) != null ? `<div class="desnote"><button class="btn small ghost" data-desreset="tod">OFP FL${desTodDef(e)}</button></div>` : ''}
       <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk" id="dtDistK">Distance</span><b id="dtDist">—</b></div></div></div>`;
   }
   function desTimeTick(e){
@@ -3272,8 +3271,7 @@
     const [d, h] = desProf(left, spd); $('dtLeft').textContent = '(' + Math.floor(left) + ' min)';
     $('dtDist').textContent = d.toFixed(0) + ' nm'; $('dtAlt').textContent = (Math.round((el + h) / 100) * 100).toLocaleString('en-US') + ' ft';
   }
-  function desBind(e){
-    desGpsStart();
+  function desBind(e){   // GPS Profile box removed: only the Time profile is bound
     const ph = $('ofpOut').querySelector('.desph'); if (ph) ph.onclick = () => ofpKeep(ph, '.desph', () => { desOpen = desFold(); ofpRender(); });
     const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', save = () => store.set('ofp', ofp);
     const put = (k, v) => { if (k === 'oat') P.oat[e.id] = v; else if (k === 'elev') P.elev[arr] = v; else if (k === 'tod'){ v = Math.max(100, Math.min(450, Math.round(v))); if (v === desTodDef(e)) delete P.tod[e.id]; else P.tod[e.id] = v; } else P[k] = v; save(); };
@@ -3284,10 +3282,10 @@
     $('ofpOut').querySelectorAll('[data-desreset]').forEach(r => r.onclick = () => { if (r.dataset.desreset === 'alt'){ P.alt = null; P.altOff = null; } else if (r.dataset.desreset === 'tod') delete P.tod[e.id]; else delete P.oat[e.id]; save(); ofpRender(); });
     // typing an altitude: with GPS → calibrates it (keeps following GPS, offset by the difference); without GPS → a fixed manual altitude
     const ai = $('desAltIn');
-    ai.onchange = () => { const v = parseFloat(ai.value); if (isNaN(v)) return; const gpsFt = desGps && desGps.alt != null ? desGps.alt * 3.28084 : null;
+    if (ai) ai.onchange = () => { const v = parseFloat(ai.value); if (isNaN(v)) return; const gpsFt = desGps && desGps.alt != null ? desGps.alt * 3.28084 : null;
       if (gpsFt != null){ P.altOff = Math.round(v - gpsFt); P.alt = null; } else P.alt = Math.round(v);
       save(); ofpRender(); };
-    desCalc();
+    if (ai) desCalc();
   }
   function ldgTopHtml(e){
     const ms = ldgMs(e);
