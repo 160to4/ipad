@@ -493,6 +493,11 @@
   .tledto{font-size:12px;margin:0 0 6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.04);line-height:1.5}
   .tledto .tlk{margin-right:8px}
   .card.desc{margin:8px 0;padding:8px 10px}
+  .dtt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 8px;margin-top:6px;font-size:13px;font-variant-numeric:tabular-nums}
+  .dtt > span{padding:2px 0;border-bottom:1px solid var(--line)}
+  .dtt > span:nth-child(3n){text-align:right} .dtt > span:nth-child(3n+2){text-align:center}
+  .dtt .tlk{font-size:10px}
+  .dtt .dtfl{color:var(--dim)}
   .desph{cursor:pointer;display:flex;align-items:center;gap:8px}
   .desst{color:var(--amber);font-size:10px;letter-spacing:.04em;margin-left:auto}
   .desprof.desmin .desbody{display:none}
@@ -1212,7 +1217,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.87';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.88';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3354,7 +3359,16 @@
     const P = desSt(), fl = desTodFl(e), set = P.tod[e.id] != null;
     return `<div class="card desc dest"><div class="label">Time profile</div>
       <div class="desr"><span class="tlk">Descent from</span><span class="desc2"><button class="btn small" data-desk="tod" data-d="-10" aria-label="Descent FL minus 10">−</button><span class="desmid"><span class="unit">FL</span><input class="num" id="dtFl" inputmode="numeric" value="${fl != null ? fl : ''}"${set ? ' style="color:var(--amber)"' : ''}></span><button class="btn small" data-desk="tod" data-d="10" aria-label="Descent FL plus 10">+</button></span></div>
-      <div class="desout"><div><span class="tlk">Now <span id="dtLeft"></span></span><b id="dtAlt" class="mag">—</b></div><div><span class="tlk" id="dtDistK">Distance</span><b id="dtDist">—</b></div></div></div>`;
+      ${desTable(e)}</div>`;
+  }
+  // altitude by time to touchdown: 1–10 min, then 15, 20, 25 (capped at the descent FL)
+  function desTable(e){
+    const P = desSt(), arr = (e.data.hdr && e.data.hdr.arrI) || '', el = +P.elev[arr] || 0, fl = desTodFl(e), spd = +P.spd || 0;
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25].map(m => {
+      const [d, h] = desProf(m, spd), a = Math.round((el + h) / 100) * 100, top = fl != null && a >= fl * 100;
+      return `<span>${m} min</span><span>${top ? '—' : d.toFixed(0) + ' nm'}</span><span class="${top ? 'dtfl' : ''}">${top ? 'FL' + String(fl).padStart(3, '0') : a.toLocaleString('en-US') + ' ft'}</span>`;
+    }).join('');
+    return `<div class="dtt"><span class="tlk">To LDG</span><span class="tlk">Dist</span><span class="tlk">Alt</span>${rows}</div>`;
   }
   function desTimeTick(e){
     if (!$('dtAlt')) return;
