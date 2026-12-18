@@ -1217,7 +1217,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.88';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.89';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2008,7 +2008,7 @@
         if (!o.hdr){ const h = str.match(/\bSIA\s+(\d+)\/(\d{2}[A-Za-z]{3}\d{2})\/([A-Z]{4})-([A-Z]{4})(?:\s+Reg:(\S+))?(?:\s+OFP:(\S+))?/); if (h) o.hdr = {flt:h[1], date:h[2], depI:h[3], arrI:h[4], reg:h[5], ofp:h[6]}; }
         if (p === 1 && str.includes('SIA')){ const r = str.match(/([A-Z]{3})\/([A-Z]{3})/); if (r && !o.dep){ o.dep = r[1]; o.arr = r[2]; } const d = str.match(/\d{2}[A-Z]{3}\d{2}/); if (d && !o.date) o.date = d[0]; }
         if (!o.dep && /^[A-Z]{3}\/[A-Z]{3}$/.test(upper.trim()) && p <= 4){ [o.dep, o.arr] = upper.trim().split('/'); }
-        if (p === 1 && !o.plan && upper.startsWith('PLAN ')) o.plan = t;
+        if (p === 1 && !o.plan && /^\s*PLAN\s+\d/.test(upper)) o.plan = t;   // not the REMARKS line "PLAN VIA UPR"
         if (p <= 4){
           if (!o.reg && upper.startsWith('9V')) o.reg = t;
           if (!o.flight && upper.startsWith('SIA') && str.length < 9) o.flight = t;
