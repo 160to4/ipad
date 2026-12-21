@@ -1227,7 +1227,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.94';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.95';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3097,24 +3097,38 @@
   }
   // Crew: each person is a name with an 8-digit staff number under it, in two columns. First 6 in reading order:
   //   1 2 / 3 4 / 5 6  →  IFM, CS, LS, LS, LSS, LSS
+  // A name only counts when the round role badge (IFM, CS, LS…, however it reads) sits just left of it, a little lower —
+  // so a window title or other text can't take a place, wherever the app window is on screen.
   function crewParse({lines, W, H}){
-    const mid = W * 0.62, out = [];
-    const clean = ws => { const w = ws.map(x => x.t.replace(/[|©®@°•·_~"“”()\[\]{}]/g, '')).filter(Boolean);
-      while (w.length && !/^[A-Z][A-Za-z'’-]*[a-z]/.test(w[0])) w.shift(); while (w.length && !/[a-z]/.test(w[w.length - 1])) w.pop(); return w.join(' '); };
+    const mid = W * 0.62, all = [], good = [];
+    const words = lines.flatMap(l => l.w.filter(x => x.t).map(x => ({cx: (x.b.x0 + x.b.x1) / 2, cy: (x.b.y0 + x.b.y1) / 2, t: x.t})));
+    const clean = ws => { const w = ws.map(x => ({...x, t: x.t.replace(/[|©®@°•·_~"“”()\[\]{}]/g, '')})).filter(x => x.t);
+      while (w.length && !/^[A-Z][A-Za-z'’-]*[a-z]/.test(w[0].t)) w.shift(); while (w.length && !/[a-z]/.test(w[w.length - 1].t)) w.pop();
+      return w.length ? {n: w.map(x => x.t).join(' '), b: w[0].b} : null; };
+    const badged = b => { const h = b.y1 - b.y0, y = (b.y0 + b.y1) / 2;
+      return words.some(x => x.cx < b.x0 - h * 0.5 && x.cx > b.x0 - 6 * h && x.cy > y && x.cy < y + 3 * h && x.t.length <= 4); };
     lines.filter(l => l.b.y0 > H * 0.1 && (l.b.x0 > W * 0.25 || l.w.some(x => x.b.x0 > W * 0.5))).sort((a, b) => a.b.y0 - b.b.y0).forEach(l => {
       const ws = l.w.filter(x => x.b.x0 > W * 0.26);
-      const L = clean(ws.filter(x => x.b.x0 < mid)), R = clean(ws.filter(x => x.b.x0 >= mid));
-      [L, R].forEach(n => { if (n && n.split(' ').length >= 2 && /[a-z]/.test(n)) out.push(n); });
+      [clean(ws.filter(x => x.b.x0 < mid)), clean(ws.filter(x => x.b.x0 >= mid))].forEach(c => {
+        if (!c || c.n.split(' ').length < 2 || !/[a-z]/.test(c.n)) return;
+        all.push(c.n); if (badged(c.b)) good.push(c.n); });
     });
-    return out;
+    return good.length ? good : all;   // badges not read at all: fall back to every name found
   }
   // Passenger load: each card reads "occupied / seats · adult · child · infant"; top card = TOTAL, then F, J, S, Y.
-  // Columns are found by position (the "/ seats" part often doesn't read cleanly).
+  // Columns are found from where the numbers line up (works full screen or in a smaller window):
+  // the last three columns are adult / child / infant, the first is occupied (its "/ seats" sits right next to it).
   function paxParse({lines, W}){
-    const num = t => { const m = t.replace(/[^\d]/g, ''); return m === '' ? null : +m; };
-    const at = (l, lo, hi) => { const x = l.w.find(x => { const c = (x.b.x0 + x.b.x1) / 2; return c >= W * lo && c <= W * hi && /\d/.test(x.t); }); return x ? num(x.t) : null; };
-    const rows = lines.filter(l => l.w.some(x => x.b.x0 > W * 0.28)).map(l => ({y: l.b.y0, occ: at(l, 0.28, 0.37), child: at(l, 0.57, 0.66), inf: at(l, 0.72, 0.81)}))
-      .filter(r => r.occ != null && r.child != null && r.inf != null).sort((a, b) => a.y - b.y);
+    const lead = t => { const m = t.match(/^\D*(\d+)/); return m ? +m[1] : null; };
+    const rowsL = lines.map(l => ({y: l.b.y0, w: l.w.filter(x => x.b.x0 > W * 0.25 && /\d/.test(x.t)).map(x => ({v: lead(x.t), cx: (x.b.x0 + x.b.x1) / 2}))}))
+      .filter(r => r.w.length >= 3);
+    if (rowsL.length < 2) return null;
+    const xs = rowsL.flatMap(r => r.w.map(x => x.cx)).sort((a, b) => a - b), cols = [[xs[0], xs[0]]];
+    xs.slice(1).forEach(x => { const c = cols[cols.length - 1]; if (x - c[1] < W * 0.04) c[1] = x; else cols.push([x, x]); });
+    if (cols.length < 4) return null;
+    const occC = cols[0], childC = cols[cols.length - 2], infC = cols[cols.length - 1], tol = W * 0.02;
+    const at = (r, c) => { const x = r.w.find(x => x.cx >= c[0] - tol && x.cx <= c[1] + tol); return x ? x.v : null; };
+    const rows = rowsL.map(r => ({y: r.y, occ: at(r, occC), child: at(r, childC), inf: at(r, infC)})).filter(r => r.occ != null).sort((a, b) => a.y - b.y);
     if (rows.length < 2) return null;
     const tot = rows[0], cls = rows.slice(1, 5).map(r => r.occ);
     return {cls: cls.length === 4 ? cls : [0, ...cls].slice(-4), child: tot.child, inf: tot.inf};
