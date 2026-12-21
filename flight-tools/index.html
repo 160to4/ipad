@@ -1227,7 +1227,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.96';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.97';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -2609,7 +2609,9 @@
       const label = [d.flight || (h.flt ? 'SIA ' + h.flt : ''), d.dep ? d.dep + '-' + d.arr : '', d.date || h.date || ''].filter(Boolean).join(' ') || f.name;
       const old = ofp.recent.find(r => r.label === label), id = old ? old.id : String(Date.now());   // same OFP again: keep its id so its edits come back
       ofp.recent = [{id, label, name: f.name, at: Date.now(), data: d}, ...ofp.recent.filter(r => r.label !== label)].slice(0, 10);
-      ofp.cur = id; store.set('ofp', ofp); ofpToRest(d); logOfp(d, f.name);
+      ofp.cur = id; store.set('ofp', ofp);
+      if (!old){ crOfp.taxi = 15; store.set('crOfp', crOfp); }   // a new OFP starts from STD + 15 min taxi (the same OFP reopened keeps its T/O)
+      ofpToRest(d); logOfp(d, f.name);
       const keys = ['flight','plan','reg','apd','std','sta','ft','fl','ci','pzfw','ptow','rtowKg','burn','cont','excess','reserves','altn','fit','taxiKg','route'];
       const found = keys.filter(k => k === 'route' ? (d.route1 || d.route) : d[k] != null && d[k] !== '').length;
       $('ofpMeta').textContent = '';
