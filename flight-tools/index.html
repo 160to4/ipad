@@ -1227,7 +1227,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.95';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.96';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3120,18 +3120,27 @@
   // the last three columns are adult / child / infant, the first is occupied (its "/ seats" sits right next to it).
   function paxParse({lines, W}){
     const lead = t => { const m = t.match(/^\D*(\d+)/); return m ? +m[1] : null; };
-    const rowsL = lines.map(l => ({y: l.b.y0, w: l.w.filter(x => x.b.x0 > W * 0.25 && /\d/.test(x.t)).map(x => ({v: lead(x.t), cx: (x.b.x0 + x.b.x1) / 2}))}))
-      .filter(r => r.w.length >= 3);
+    // rows rebuilt by height (the reader sometimes splits one card's figures over two lines)
+    const nums = lines.flatMap(l => l.w).filter(x => x.b.x0 > W * 0.25 && /\d/.test(x.t))
+      .map(x => ({v: lead(x.t), cx: (x.b.x0 + x.b.x1) / 2, cy: (x.b.y0 + x.b.y1) / 2, h: x.b.y1 - x.b.y0})).sort((a, b) => a.cy - b.cy);
+    const rowsL = [];
+    nums.forEach(x => { const r = rowsL[rowsL.length - 1]; if (r && x.cy - r.cy < Math.max(r.h, x.h) * 0.8) r.w.push(x); else rowsL.push({y: x.cy, cy: x.cy, h: x.h, w: [x]}); });
+    for (let i = rowsL.length - 1; i >= 0; i--) if (rowsL[i].w.length < 3) rowsL.splice(i, 1);
     if (rowsL.length < 2) return null;
-    const xs = rowsL.flatMap(r => r.w.map(x => x.cx)).sort((a, b) => a - b), cols = [[xs[0], xs[0]]];
+    const xs = rowsL.flatMap(r => r.w.map(x => x.cx)).sort((a, b) => a - b); let cols = [[xs[0], xs[0]]];
     xs.slice(1).forEach(x => { const c = cols[cols.length - 1]; if (x - c[1] < W * 0.04) c[1] = x; else cols.push([x, x]); });
+    // a real column has a figure on most cards; drop stray ones (e.g. the big F/J/S/Y letter read as a digit)
+    const inCol = (r, c) => r.w.some(x => x.cx >= c[0] && x.cx <= c[1]);
+    cols = cols.filter(c => rowsL.filter(r => inCol(r, c)).length >= Math.max(2, Math.ceil(rowsL.length * 0.5)));
     if (cols.length < 4) return null;
     const occC = cols[0], childC = cols[cols.length - 2], infC = cols[cols.length - 1], tol = W * 0.02;
     const at = (r, c) => { const x = r.w.find(x => x.cx >= c[0] - tol && x.cx <= c[1] + tol); return x ? x.v : null; };
     const rows = rowsL.map(r => ({y: r.y, occ: at(r, occC), child: at(r, childC), inf: at(r, infC)})).filter(r => r.occ != null).sort((a, b) => a.y - b.y);
     if (rows.length < 2) return null;
-    const tot = rows[0], cls = rows.slice(1, 5).map(r => r.occ);
-    return {cls: cls.length === 4 ? cls : [0, ...cls].slice(-4), child: tot.child, inf: tot.inf};
+    const tot = rows[0], cr = rows.slice(1, 5), cls = cr.map(r => r.occ);
+    // total card's child/infant not read: add up the class cards instead (only if every class card gave one)
+    const sum = k => cr.length === 4 && cr.every(r => r[k] != null) ? cr.reduce((a, r) => a + r[k], 0) : null;
+    return {cls: cls.length === 4 ? cls : [0, ...cls].slice(-4), child: tot.child != null ? tot.child : sum('child'), inf: tot.inf != null ? tot.inf : sum('inf')};
   }
   // Loadsheet photo/screenshot (black text on white): plain greyscale, no inverting
   async function ocText(file){
@@ -3193,8 +3202,9 @@
         const p = paxParse(r);
         if (!p){ say('Couldn’t find the passenger figures in that picture.'); return; }
         ofp.pax = ofp.pax || {}; const cur = (ofp.pax[e.id] || [4, 48, 28, 184, 0, 0, 2, 15]).slice(); while (cur.length < 8) cur.push(cur.length === 6 ? 2 : cur.length === 7 ? 15 : 0);
-        p.cls.forEach((v, i) => cur[i] = String(v)); cur[4] = String(p.child); cur[5] = String(p.inf);
-        ofp.pax[e.id] = cur; store.set('ofp', ofp); ofpRender(); say(`Filled ${p.cls.join('/')} · child ${p.child} · inf ${p.inf} — please check.`);
+        p.cls.forEach((v, i) => cur[i] = String(v)); if (p.child != null) cur[4] = String(p.child); if (p.inf != null) cur[5] = String(p.inf);
+        const ci = p.child != null && p.inf != null ? `child ${p.child} · inf ${p.inf}` : `child ${p.child != null ? p.child : 'not read'} · inf ${p.inf != null ? p.inf : 'not read'}`;
+        ofp.pax[e.id] = cur; store.set('ofp', ofp); ofpRender(); say(`Filled ${p.cls.join('/')} · ${ci} — please check.`);
       }
     }catch(err){ say('Couldn’t read the picture: ' + (err.message || err)); }
   }
