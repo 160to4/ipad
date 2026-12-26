@@ -1227,7 +1227,7 @@
 <div id="ver" style="display:none"></div>
 <script>
 (() => {
-  const APP_V = 'v7.97';   // bump by 0.01 with sw.js VERSION on every release
+  const APP_V = 'v7.98';   // bump by 0.01 with sw.js VERSION on every release
   const $ = id => document.getElementById(id);
   // Saved settings. A copy is kept in memory too, so the app keeps working even if the iPad refuses to save
   // (e.g. this app's storage is full) — and that failure is shown under the scratchpad.
@@ -3105,7 +3105,8 @@
     const mid = W * 0.62, all = [], good = [];
     const words = lines.flatMap(l => l.w.filter(x => x.t).map(x => ({cx: (x.b.x0 + x.b.x1) / 2, cy: (x.b.y0 + x.b.y1) / 2, t: x.t})));
     const clean = ws => { const w = ws.map(x => ({...x, t: x.t.replace(/[|©®@°•·_~"“”()\[\]{}]/g, '')})).filter(x => x.t);
-      while (w.length && !/^[A-Z][A-Za-z'’-]*[a-z]/.test(w[0].t)) w.shift(); while (w.length && !/[a-z]/.test(w[w.length - 1].t)) w.pop();
+      const nm = t => /^[A-Z][A-Za-z'’-]*[a-z]/.test(t);
+      while (w.length && !nm(w[0].t) && !(/^[A-Z]\.?$/.test(w[0].t) && w[1] && nm(w[1].t))) w.shift(); while (w.length && !/[a-z]/.test(w[w.length - 1].t)) w.pop();
       return w.length ? {n: w.map(x => x.t).join(' '), b: w[0].b} : null; };
     const badged = b => { const h = b.y1 - b.y0, y = (b.y0 + b.y1) / 2;
       return words.some(x => x.cx < b.x0 - h * 0.5 && x.cx > b.x0 - 6 * h && x.cy > y && x.cy < y + 3 * h && x.t.length <= 4); };
